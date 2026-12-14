@@ -1,7 +1,8 @@
 import { useDarkMode } from '@/context/DarkMode';
 import { useAuth } from '@/context/AuthContext';
-import { useEffect, useMemo, useState } from 'react';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import OrderListSkeleton from '@/components/ui/OrderListSkeleton';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import PageHeader from '@/components/ui/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import ChatBox from './ChatBox';
@@ -125,6 +126,17 @@ const OrdersPage = () => {
 
   const placedOrderId = searchParams.get('placed');
 
+  // On first load, open the tab that needs the customer's attention (a quote to review),
+  // unless they just placed an order and should see it under "All".
+  const defaultTabChosen = useRef(false);
+  useEffect(() => {
+    if (loading || defaultTabChosen.current) return;
+    defaultTabChosen.current = true;
+    if (!placedOrderId && orders.some(o => o.status === 'quoted')) {
+      setActiveTab('quoted');
+    }
+  }, [loading, orders, placedOrderId]);
+
   useEffect(() => {
     let mounted = true;
 
@@ -193,48 +205,41 @@ const OrdersPage = () => {
     };
   }, [orders, token, providerMethods, providerContacts]);
 
-  useEffect(() => {
-    if (!customerId || orders.length === 0) return;
-    let mounted = true;
+  // Unread message counts per order. Polls every 30s, only while the tab is visible, and
+  // fetches each provider's messages once even when several orders share a provider.
+  useVisiblePolling(async () => {
+    const providerIds = Array.from(
+      new Set(orders.map(order => (order.providerId ? String(order.providerId) : '')).filter(Boolean))
+    );
+    const authToken = localStorage.getItem('token');
+    const messagesByProvider: Record<string, any[]> = {};
 
-    const fetchOrderCounts = async () => {
-      const updates: Record<string, number> = {};
-
-      await Promise.all(orders.map(async order => {
-        const providerId = order.providerId ? String(order.providerId) : '';
-        if (!providerId) return;
-
-        try {
-          const authToken = localStorage.getItem('token');
-          const response = await fetch(`${API_BASE}/api/messages?providerId=${providerId}&customerId=${customerId}`, {
-            headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
-          });
-          if (!response.ok) return;
-          const data = await response.json();
-
-          const lastSeen = orderLastSeenAt[order.orderUuid];
-          const count = Array.isArray(data)
-            ? data.filter((msg: any) => msg.sender === 'provider' && (!lastSeen || new Date(msg.timestamp) > new Date(lastSeen))).length
-            : 0;
-
-          updates[order.orderUuid] = activeChatOrderUuid === order.orderUuid ? 0 : count;
-        } catch {
-          // ignore fetch failures
-        }
-      }));
-
-      if (mounted) {
-        setOrderMessageCounts(prev => ({ ...prev, ...updates }));
+    await Promise.all(providerIds.map(async providerId => {
+      try {
+        const response = await fetch(`${API_BASE}/api/messages?providerId=${providerId}&customerId=${customerId}`, {
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        messagesByProvider[providerId] = Array.isArray(data) ? data : [];
+      } catch {
+        // ignore fetch failures
       }
-    };
+    }));
 
-    fetchOrderCounts();
-    const interval = setInterval(fetchOrderCounts, 5000);
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, [customerId, orders, orderLastSeenAt, activeChatOrderUuid]);
+    const updates: Record<string, number> = {};
+    for (const order of orders) {
+      const messages = messagesByProvider[String(order.providerId ?? '')];
+      if (!messages) continue;
+      const lastSeen = orderLastSeenAt[order.orderUuid];
+      const count = messages.filter(
+        (msg: any) => msg.sender === 'provider' && (!lastSeen || new Date(msg.timestamp) > new Date(lastSeen))
+      ).length;
+      updates[order.orderUuid] = activeChatOrderUuid === order.orderUuid ? 0 : count;
+    }
+
+    setOrderMessageCounts(prev => ({ ...prev, ...updates }));
+  }, 30000, Boolean(customerId) && orders.length > 0);
 
   const placedOrder = useMemo(
     () => orders.find(order => order.orderUuid === placedOrderId),
@@ -422,9 +427,7 @@ const OrdersPage = () => {
 
       {/* States */}
       {loading ? (
-        <div className="py-16">
-          <LoadingSpinner size="lg" message="Loading your orders..." variant="dots" />
-        </div>
+        <OrderListSkeleton label="Loading your orders" />
       ) : error ? (
         <div className="rounded-xl border border-gray-200 dark:border-zinc-800 p-8 text-center bg-white dark:bg-zinc-900 shadow-sm">
           <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-3" />
@@ -458,7 +461,7 @@ const OrdersPage = () => {
               { id: 'payment_sent', label: 'Payment Sent', count: orders.filter(o => o.status === 'payment_done').length },
               { id: 'processing', label: 'Processing', count: orders.filter(o => ['payment_received', 'delivery_pending'].includes(o.status)).length },
               { id: 'completed', label: 'Delivered', count: orders.filter(o => o.status === 'delivered').length },
-            ].map(tab => {
+            ].filter(tab => tab.id === 'all' || tab.count > 0 || tab.id === activeTab).map(tab => {
               const isActive = activeTab === tab.id;
               return (
                 <button
@@ -571,7 +574,7 @@ const OrdersPage = () => {
                         {order.items.map(item => (
                           <div key={`${order.orderUuid}-${item.id}-${item.size || 'default'}`} className="flex flex-col gap-2">
                             <div className="flex gap-4 items-center">
-                              <img src={item.image} alt={item.name} className="h-14 w-14 rounded-lg border border-gray-200 dark:border-zinc-800 object-cover shrink-0" />
+                              <img src={item.image} alt={item.name} loading="lazy" decoding="async" className="h-14 w-14 rounded-lg border border-gray-200 dark:border-zinc-800 object-cover shrink-0" />
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm font-bold uppercase tracking-tight truncate text-[#151515] dark:text-white">{item.name}</p>
                                 {item.description && (

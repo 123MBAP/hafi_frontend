@@ -1306,6 +1306,7 @@ function ProductCard({ product, darkMode, onUpdate, onEdit }: { product: Product
   const [showImageModal, setShowImageModal] = useState(false);
   const [modalImageIndex, setModalImageIndex] = useState(0);
   const [showConfirmStock, setShowConfirmStock] = useState(false);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [isUpdatingStock, setIsUpdatingStock] = useState(false);
 
 
@@ -1342,7 +1343,6 @@ function ProductCard({ product, darkMode, onUpdate, onEdit }: { product: Product
   }, [images.length]);
 
   const handleDelete = async () => {
-    if (!window.confirm("Are you sure you want to delete this product?")) return;
     setIsDeleting(true);
     try {
       const token = localStorage.getItem("token");
@@ -1357,6 +1357,7 @@ function ProductCard({ product, darkMode, onUpdate, onEdit }: { product: Product
       notify("Failed to delete product");
     } finally {
       setIsDeleting(false);
+      setShowConfirmDelete(false);
     }
   };
 
@@ -1510,6 +1511,8 @@ function ProductCard({ product, darkMode, onUpdate, onEdit }: { product: Product
                 <img
                   src={images[currentImageIndex]}
                   alt={product.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover transition-opacity duration-500"
                 />
               </button>
@@ -1662,33 +1665,57 @@ function ProductCard({ product, darkMode, onUpdate, onEdit }: { product: Product
             </button>
           )}
 
-          <div className="flex gap-2">
-            <button
-              onClick={() => onEdit(product)}
-              className={`flex-1 py-2 border flex items-center justify-center gap-1 font-semibold text-xs transition-colors uppercase tracking-wider
-                ${darkMode ? "bg-black border-gray-800 text-gray-300 rounded-lg hover:bg-gray-800" : "bg-white border-[#E5E5E5] text-[#151515] rounded-lg hover:bg-gray-100"}`}
-             
-            >
-              <FiEdit2 size={14} /> Edit
-            </button>
-            <button
-              onClick={handleDelete}
-              disabled={isDeleting}
-              className={`flex-1 py-2 border flex items-center justify-center gap-1 font-semibold text-xs transition-colors uppercase tracking-wider
-                ${darkMode 
-                  ? "bg-red-950/20 border-red-900/30 text-red-400 hover:bg-red-950/40" 
-                  : "bg-red-50 border-red-200 text-red-650 hover:bg-red-100"}`}
-             
-            >
-              {isDeleting ? (
-                <span className="animate-spin">↻</span>
-              ) : (
-                <>
-                  <FiTrash2 size={14} /> Delete
-                </>
-              )}
-            </button>
-          </div>
+          {showConfirmDelete ? (
+            <div className={`p-3 border rounded-xl ${darkMode ? 'border-red-900/40 bg-red-950/20 text-white' : 'border-red-200 bg-red-50 text-[#151515]'} text-center space-y-2`}>
+              <p className="text-[10px] font-bold uppercase tracking-wider">
+                Delete this product? This can't be undone.
+              </p>
+              <div className="flex gap-2 justify-center">
+                <button
+                  onClick={(e) => { e.stopPropagation(); handleDelete(); }}
+                  disabled={isDeleting}
+                  className="px-3 py-1 rounded-lg bg-[#E5252A] hover:bg-[#c91d22] text-white text-[10px] font-bold uppercase tracking-wider shadow-xs disabled:opacity-60"
+                >
+                  {isDeleting ? 'Deleting…' : 'Delete'}
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowConfirmDelete(false); }}
+                  disabled={isDeleting}
+                  className={`px-3 py-1 border rounded-lg text-[10px] font-bold uppercase tracking-wider ${darkMode ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-white border-[#E5E5E5] text-[#151515]'}`}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <button
+                onClick={() => onEdit(product)}
+                className={`flex-1 py-2 border flex items-center justify-center gap-1 font-semibold text-xs transition-colors uppercase tracking-wider
+                  ${darkMode ? "bg-black border-gray-800 text-gray-300 rounded-lg hover:bg-gray-800" : "bg-white border-[#E5E5E5] text-[#151515] rounded-lg hover:bg-gray-100"}`}
+               
+              >
+                <FiEdit2 size={14} /> Edit
+              </button>
+              <button
+                onClick={() => setShowConfirmDelete(true)}
+                disabled={isDeleting}
+                className={`flex-1 py-2 border flex items-center justify-center gap-1 font-semibold text-xs transition-colors uppercase tracking-wider
+                  ${darkMode 
+                    ? "bg-red-950/20 border-red-900/30 text-red-400 hover:bg-red-950/40" 
+                    : "bg-red-50 border-red-200 text-red-650 hover:bg-red-100"}`}
+               
+              >
+                {isDeleting ? (
+                  <span className="animate-spin">↻</span>
+                ) : (
+                  <>
+                    <FiTrash2 size={14} /> Delete
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </>

@@ -70,6 +70,8 @@ export default function ImageCarouselCard({ images, alt, API_BASE, className }: 
       <img
         src={images[idx].startsWith('http') ? images[idx] : `${API_BASE}${images[idx]}`}
         alt={alt || ""}
+        loading="lazy"
+        decoding="async"
         className="object-cover w-full h-56 transition duration-300"
       />
     </div>

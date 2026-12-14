@@ -1,6 +1,6 @@
 import { notify } from '@/utils/notify';
 import React, { useEffect, useRef, useState } from 'react';
-// import { Images } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useDarkMode } from '@/context/DarkMode';
 import { ServiceFeature } from '@/types/features';// adjust path if needed
@@ -142,6 +142,9 @@ export default function Dashboard() {
   const { fetchWithAutoLogout, user } = useAuth();
 
   const [selectedCard, setSelectedCard] = useState<'product' | 'service' | 'messages'>('product');
+  // Upload forms stay collapsed until the user asks to add something (or starts editing an item).
+  const [uploadFormOpen, setUploadFormOpen] = useState(false);
+  const showUploadForm = uploadFormOpen || !!editingProduct || !!editingService;
 
   // Subscription info used to control access/restrictions
   const [subscription, setSubscription] = useState<any>(null);
@@ -1563,39 +1566,55 @@ export default function Dashboard() {
         </p>
       )}
     
-      {!serviceOnlyMode && (
-        <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-6 px-1">
-          <button
-            onClick={() => setSelectedCard('product')}
-            className={`flex-1 sm:flex-none min-w-[145px] px-4 sm:px-5 py-2.5 font-bold text-xs transition-all uppercase tracking-wider rounded-lg border shadow-sm
-              ${selectedCard === 'product'
-                ? 'bg-[#E5252A] border-[#E5252A] text-white'
-                : darkMode
-                  ? 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-[#E5252A]'
-                  : 'bg-white border-gray-200 text-gray-700 hover:border-[#E5252A]'
-              }`}
-          >
-            {editingProduct ? 'Edit Product (Active)' : 'Product Upload'}
-          </button>
-          <button
-            onClick={() => setSelectedCard('service')}
-            className={`flex-1 sm:flex-none min-w-[145px] px-4 sm:px-5 py-2.5 font-bold text-xs transition-all uppercase tracking-wider rounded-lg border shadow-sm
-              ${selectedCard === 'service'
-                ? 'bg-[#E5252A] border-[#E5252A] text-white'
-                : darkMode
-                  ? 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-[#E5252A]'
-                  : 'bg-white border-gray-200 text-gray-700 hover:border-[#E5252A]'
-              }`}
-          >
-            {editingService
-              ? (service?.custom_type?.toLowerCase() === 'real_estate' ? 'Edit Property (Active)' : 'Edit Service (Active)')
-              : (service?.custom_type?.toLowerCase() === 'real_estate' ? 'Property Upload' : 'Service Upload')}
-          </button>
-        </div>
-      )}
+      {(() => {
+        const isRealEstate = service?.custom_type?.toLowerCase() === 'real_estate';
+        const buttons: { card: 'product' | 'service'; label: string; editing: boolean }[] = [
+          ...(!serviceOnlyMode
+            ? [{ card: 'product' as const, label: editingProduct ? 'Edit Product' : 'Add Product', editing: !!editingProduct }]
+            : []),
+          {
+            card: 'service' as const,
+            label: editingService
+              ? (isRealEstate ? 'Edit Property' : 'Edit Service')
+              : (isRealEstate ? 'Add Property' : 'Add Service'),
+            editing: !!editingService,
+          },
+        ];
+        return (
+          <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-6 px-1">
+            {buttons.map(({ card, label, editing }) => {
+              const isOpen = showUploadForm && (serviceOnlyMode ? card === 'service' : selectedCard === card);
+              return (
+                <button
+                  key={card}
+                  onClick={() => {
+                    if (isOpen && !editing) {
+                      setUploadFormOpen(false);
+                    } else {
+                      setSelectedCard(card);
+                      setUploadFormOpen(true);
+                    }
+                  }}
+                  aria-expanded={isOpen}
+                  className={`flex-1 sm:flex-none min-w-[145px] px-4 sm:px-5 py-2.5 font-bold text-xs transition-all uppercase tracking-wider rounded-lg border shadow-sm inline-flex items-center justify-center gap-1.5
+                    ${isOpen
+                      ? 'bg-[#E5252A] border-[#E5252A] text-white'
+                      : darkMode
+                        ? 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-[#E5252A]'
+                        : 'bg-white border-gray-200 text-gray-700 hover:border-[#E5252A]'
+                    }`}
+                >
+                  {isOpen && !editing ? <X className="w-3.5 h-3.5" /> : !editing && <Plus className="w-3.5 h-3.5" />}
+                  {isOpen && !editing ? 'Close' : label}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Product Upload Card */}
-      {!serviceOnlyMode && selectedCard === 'product' && (
+      {showUploadForm && !serviceOnlyMode && selectedCard === 'product' && (
         <ProductUploadCard
           darkMode={darkMode}
           subscription={subscription}
@@ -1636,7 +1655,7 @@ export default function Dashboard() {
         />
       )}
 
-      {(serviceOnlyMode || selectedCard === 'service') && (
+      {showUploadForm && (serviceOnlyMode || selectedCard === 'service') && (
         <ServiceUploadCard
           darkMode={darkMode}
           subscription={subscription}

@@ -91,68 +91,50 @@ type AccountDashboardData = {
   };
 };
 
+const pad2 = (n: number) => n.toString().padStart(2, '0');
+
+function getTimeRemaining(end?: string | null) {
+  const diff = end ? new Date(end).getTime() - Date.now() : 0;
+  if (!(diff > 0)) {
+    return { days: '00', hours: '00', minutes: '00', seconds: '00', isExpired: true };
+  }
+  return {
+    days: pad2(Math.floor(diff / (1000 * 3600 * 24))),
+    hours: pad2(Math.floor((diff % (1000 * 3600 * 24)) / (1000 * 3600))),
+    minutes: pad2(Math.floor((diff % (1000 * 3600)) / (1000 * 60))),
+    seconds: pad2(Math.floor((diff % (1000 * 60)) / 1000)),
+    isExpired: false,
+  };
+}
+
+// Ticks every second on its own, so only this clock re-renders, not the whole dashboard.
+function SubscriptionCountdown({ end }: { end?: string | null }) {
+  const [timeRemaining, setTimeRemaining] = useState(() => getTimeRemaining(end));
+
+  useEffect(() => {
+    setTimeRemaining(getTimeRemaining(end));
+    if (!end) return;
+    const interval = setInterval(() => {
+      const next = getTimeRemaining(end);
+      setTimeRemaining(next);
+      if (next.isExpired) clearInterval(interval);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [end]);
+
+  return (
+    <div className={`text-3xl sm:text-4xl font-mono font-black tracking-widest leading-none ${timeRemaining.isExpired ? 'text-red-500' : 'text-[#E5252A]'}`}>
+      {timeRemaining.days}:{timeRemaining.hours}:{timeRemaining.minutes}:{timeRemaining.seconds}
+    </div>
+  );
+}
+
 export default function AccountDashboard() {
   const [data, setData] = useState<AccountDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { darkMode } = useDarkMode();
   const { token } = useAuth();
-
-  const [timeRemaining, setTimeRemaining] = useState({
-    days: '00',
-    hours: '00',
-    minutes: '00',
-    seconds: '00',
-    isExpired: true
-  });
-
-  useEffect(() => {
-    if (!data?.plan?.subscription_end) {
-      setTimeRemaining({
-        days: '00',
-        hours: '00',
-        minutes: '00',
-        seconds: '00',
-        isExpired: true
-      });
-      return;
-    }
-
-    const calculateCountdown = () => {
-      const endTime = new Date(data.plan.subscription_end).getTime();
-      const now = new Date().getTime();
-      const diff = endTime - now;
-
-      if (diff <= 0) {
-        setTimeRemaining({
-          days: '00',
-          hours: '00',
-          minutes: '00',
-          seconds: '00',
-          isExpired: true
-        });
-        return;
-      }
-
-      const days = Math.floor(diff / (1000 * 3600 * 24));
-      const hours = Math.floor((diff % (1000 * 3600 * 24)) / (1000 * 3600));
-      const minutes = Math.floor((diff % (1000 * 3600)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-      setTimeRemaining({
-        days: days.toString().padStart(2, '0'),
-        hours: hours.toString().padStart(2, '0'),
-        minutes: minutes.toString().padStart(2, '0'),
-        seconds: seconds.toString().padStart(2, '0'),
-        isExpired: false
-      });
-    };
-
-    calculateCountdown(); // Run immediately
-    const interval = setInterval(calculateCountdown, 1000);
-
-    return () => clearInterval(interval);
-  }, [data?.plan?.subscription_end]);
 
   useEffect(() => {
     async function fetchAccountData() {
@@ -396,9 +378,7 @@ export default function AccountDashboard() {
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#666666] dark:text-zinc-400 block mb-1">
                 Subscription Time Remaining
               </span>
-              <div className={`text-3xl sm:text-4xl font-mono font-black tracking-widest leading-none ${timeRemaining.isExpired ? 'text-red-500' : 'text-[#E5252A]'}`}>
-                {timeRemaining.days}:{timeRemaining.hours}:{timeRemaining.minutes}:{timeRemaining.seconds}
-              </div>
+              <SubscriptionCountdown end={data?.plan?.subscription_end} />
               <div className="flex justify-center gap-6 mt-2 text-[9px] font-bold uppercase tracking-widest text-[#666666] dark:text-zinc-500">
                 <span>Days</span>
                 <span>Hours</span>

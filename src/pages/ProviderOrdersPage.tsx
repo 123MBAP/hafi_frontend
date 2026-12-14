@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useDarkMode } from '@/context/DarkMode';
 import ChatBox from './ChatBox';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import OrderListSkeleton from '@/components/ui/OrderListSkeleton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { API_BASE } from '../api/apiClient';
 import {
@@ -256,44 +257,32 @@ const useProviderOrders = (token: string | null) => {
 const useCustomerChatCounts = (token: string | null) => {
   const [customerChatCounts, setCustomerChatCounts] = useState<Record<string, { unread_count: number; name?: string }>>({});
 
-  useEffect(() => {
-    let mounted = true;
-    if (!token) return;
+  // Unread chat counts per customer: every 15s, only while the tab is visible.
+  useVisiblePolling(async () => {
+    try {
+      const response = await fetch(`${API_BASE}/api/messages/provider/customers`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
 
-    const fetchCustomerChats = async () => {
-      try {
-        const response = await fetch(`${API_BASE}/api/messages/provider/customers`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) return;
+      const data = await response.json();
 
-        const data = await response.json();
-        if (!mounted) return;
+      const counts = (Array.isArray(data) ? data : []).reduce((acc: Record<string, { unread_count: number; name?: string }>, customer: any) => {
+        const customerId = String(customer.customer_id || customer.customerId || '');
+        if (customerId) {
+          acc[customerId] = {
+            unread_count: Number(customer.unread_count ?? 0),
+            name: customer.name,
+          };
+        }
+        return acc;
+      }, {});
 
-        const counts = (Array.isArray(data) ? data : []).reduce((acc: Record<string, { unread_count: number; name?: string }>, customer: any) => {
-          const customerId = String(customer.customer_id || customer.customerId || '');
-          if (customerId) {
-            acc[customerId] = {
-              unread_count: Number(customer.unread_count ?? 0),
-              name: customer.name,
-            };
-          }
-          return acc;
-        }, {});
-
-        setCustomerChatCounts(counts);
-      } catch (err) {
-        console.error('Failed to fetch provider chat counts', err);
-      }
-    };
-
-    fetchCustomerChats();
-    const interval = setInterval(fetchCustomerChats, 5000);
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, [token]);
+      setCustomerChatCounts(counts);
+    } catch (err) {
+      console.error('Failed to fetch provider chat counts', err);
+    }
+  }, 15000, Boolean(token));
 
   return { customerChatCounts, setCustomerChatCounts };
 };
@@ -594,7 +583,7 @@ const OrderCard = ({
           <div className={`border rounded-xl divide-y overflow-hidden ${borderColor}`}>
             {order.items.map((item, idx) => (
               <div key={idx} className="p-3 sm:p-4 flex flex-col sm:flex-row gap-3 sm:gap-4 bg-white dark:bg-gray-900">
-                <img src={item.image} alt={item.name} className="h-14 w-14 rounded-xl border dark:border-gray-800 object-cover shrink-0" />
+                <img src={item.image} alt={item.name} loading="lazy" decoding="async" className="h-14 w-14 rounded-xl border dark:border-gray-800 object-cover shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-start">
                     <div className="min-w-0">
@@ -729,35 +718,38 @@ export default function ProviderOrdersPage() {
   const [activeTab, setActiveTab] = useState<'all' | 'new' | 'unpaid' | 'payment_sent' | 'processing' | 'completed'>('all');
   const [customerContacts, setCustomerContacts] = useState<Record<string, any>>({});
 
-  useEffect(() => {
-    let mounted = true;
-    const ids = Array.from(new Set(orders.map(order => String(order.customerId)).filter(Boolean)));
-    if (!ids.length) return;
+  // Customer IDs whose contact details were already requested, so each is fetched only once.
+  const requestedContactIds = useRef(new Set<string>());
 
-    const fetchFor = async (id: string) => {
+  useEffect(() => {
+    const ids = Array.from(new Set(orders.map(order => String(order.customerId)).filter(Boolean)));
+
+    ids.forEach(async id => {
+      if (requestedContactIds.current.has(id)) return;
+      requestedContactIds.current.add(id);
       try {
         const res = await fetch(`${API_BASE}/api/providers/${id}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (mounted) {
-            setCustomerContacts(prev => ({ ...prev, [id]: data }));
-          }
+        if (!res.ok) {
+          requestedContactIds.current.delete(id); // allow a retry on the next orders refresh
+          return;
         }
+        const data = await res.json();
+        setCustomerContacts(prev => ({ ...prev, [id]: data }));
       } catch {
-        // ignore errors
-      }
-    };
-
-    ids.forEach(id => {
-      if (!customerContacts[id]) {
-        fetchFor(id);
+        requestedContactIds.current.delete(id);
       }
     });
+  }, [orders]);
 
-    return () => {
-      mounted = false;
-    };
-  }, [orders, customerContacts]);
+  // On first load, open the tab that needs the provider's action: new orders first,
+  // then payments waiting to be verified.
+  const defaultTabChosen = useRef(false);
+  useEffect(() => {
+    if (loading || defaultTabChosen.current) return;
+    defaultTabChosen.current = true;
+    if (orders.some(o => o.status === 'placed')) setActiveTab('new');
+    else if (orders.some(o => o.status === 'payment_done')) setActiveTab('payment_sent');
+  }, [loading, orders]);
 
   const sortedOrders = useMemo(() => {
     return [...orders].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -867,9 +859,7 @@ export default function ProviderOrdersPage() {
 
         {/* Orders List */}
         {loading ? (
-          <div className="py-16">
-            <LoadingSpinner size="lg" message="Loading received orders..." variant="dots" />
-          </div>
+          <OrderListSkeleton label="Loading received orders" />
         ) : error ? (
           <div className={`border rounded-2xl p-8 text-center ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-[#E5E5E5]'}`}>
             <AlertCircle className="w-10 h-10 text-[#E5252A] mx-auto mb-3" />
@@ -901,7 +891,7 @@ export default function ProviderOrdersPage() {
                 { id: 'payment_sent', label: 'Payment Sent', count: orders.filter(o => o.status === 'payment_done').length },
                 { id: 'processing', label: 'Processing', count: orders.filter(o => ['payment_received', 'delivery_pending'].includes(o.status)).length },
                 { id: 'completed', label: 'Completed', count: orders.filter(o => o.status === 'delivered').length },
-              ].map(tab => (
+              ].filter(tab => tab.id === 'all' || tab.count > 0 || tab.id === activeTab).map(tab => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
