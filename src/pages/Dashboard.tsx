@@ -1581,7 +1581,7 @@ export default function Dashboard() {
           },
         ];
         return (
-          <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-6 px-1">
+          <div className="flex flex-wrap justify-center gap-3 sm:gap-4 mb-8 px-1">
             {buttons.map(({ card, label, editing }) => {
               const isOpen = showUploadForm && (serviceOnlyMode ? card === 'service' : selectedCard === card);
               return (
@@ -1596,15 +1596,15 @@ export default function Dashboard() {
                     }
                   }}
                   aria-expanded={isOpen}
-                  className={`flex-1 sm:flex-none min-w-[145px] px-4 sm:px-5 py-2.5 font-bold text-xs transition-all uppercase tracking-wider rounded-lg border shadow-sm inline-flex items-center justify-center gap-1.5
+                  className={`flex-1 sm:flex-none min-w-[170px] sm:min-w-[200px] px-6 sm:px-8 py-3.5 font-extrabold text-sm transition-all uppercase tracking-wider rounded-xl border-2 shadow-md hover:shadow-lg active:scale-[0.98] inline-flex items-center justify-center gap-2
                     ${isOpen
-                      ? 'bg-[#E5252A] border-[#E5252A] text-white'
-                      : darkMode
-                        ? 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-[#E5252A]'
-                        : 'bg-white border-gray-200 text-gray-700 hover:border-[#E5252A]'
+                      ? darkMode
+                        ? 'bg-white border-white text-black hover:bg-zinc-200'
+                        : 'bg-[#151515] border-[#151515] text-white hover:bg-black'
+                      : 'bg-[#E5252A] border-[#E5252A] text-white hover:bg-[#c91d22] hover:border-[#c91d22]'
                     }`}
                 >
-                  {isOpen && !editing ? <X className="w-3.5 h-3.5" /> : !editing && <Plus className="w-3.5 h-3.5" />}
+                  {isOpen && !editing ? <X className="w-4 h-4" strokeWidth={3} /> : !editing && <Plus className="w-4 h-4" strokeWidth={3} />}
                   {isOpen && !editing ? 'Close' : label}
                 </button>
               );

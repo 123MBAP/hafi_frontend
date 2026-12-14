@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportError } from '../monitoring';
+import { canAutoReload, reloadForUpdate } from '../utils/autoUpdate';
 
 interface Props {
   children: ReactNode;
@@ -9,6 +10,8 @@ interface Props {
 
 interface State {
   error: Error | null;
+  /** The error came from a new deploy and the page is reloading into it. */
+  autoReloading: boolean;
 }
 
 // A new deploy replaces the page bundles, so a tab opened before it can fail to load a page.
@@ -21,25 +24,38 @@ const isStaleBundleError = (error: Error) =>
  * Catches a crash in any page so the user sees a recovery screen instead of a blank page.
  */
 export default class ErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  state: State = { error: null, autoReloading: false };
 
   static getDerivedStateFromError(error: Error): State {
-    return { error };
+    return { error, autoReloading: isStaleBundleError(error) && canAutoReload() };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    if (this.state.autoReloading) {
+      // A new version was deployed: reload into it instead of asking the user to.
+      if (!reloadForUpdate()) this.setState({ autoReloading: false });
+      return;
+    }
     reportError(error, { componentStack: info.componentStack });
   }
 
   componentDidUpdate(prevProps: Props) {
     if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ error: null });
+      this.setState({ error: null, autoReloading: false });
     }
   }
 
   render() {
-    const { error } = this.state;
+    const { error, autoReloading } = this.state;
     if (!error) return this.props.children;
+
+    if (autoReloading) {
+      return (
+        <div className="min-h-[60vh] flex items-center justify-center px-4 py-16" role="status">
+          <p className="text-sm text-[#666666] dark:text-zinc-400">Updating HafiConnect…</p>
+        </div>
+      );
+    }
 
     const offline = typeof navigator !== 'undefined' && !navigator.onLine;
     const stale = isStaleBundleError(error);

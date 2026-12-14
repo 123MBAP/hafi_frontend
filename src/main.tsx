@@ -13,9 +13,11 @@ import ConnectionStatus from "./components/ConnectionStatus";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Toaster from "./components/Toaster";
 import { initMonitoring } from "./monitoring";
+import { startAutoUpdate } from "./utils/autoUpdate";
 import "./tailwind.css";
 
 initMonitoring();
+startAutoUpdate();
 
 
 // SECURITY: Prevent leaking internal routes, state, and tokens to browser console in production

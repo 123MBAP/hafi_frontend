@@ -17,6 +17,7 @@ import AuthenticatedLayout from "./components/AuthenticatedLayout";
 import Hafibot from "./components/Hafibot";
 import Seo from "./components/Seo";
 import voltaleLogo from "./assets/images/voltale.png";
+import { reloadIfUpdateReady } from "./utils/autoUpdate";
 
 // Every page other than the home and login pages is downloaded only when it is first opened.
 const UpgradePlansPage = lazy(() => import("./components/DashboardParts/AdminParts/AdminPlans"));
@@ -101,6 +102,12 @@ const App: React.FC = () => {
   const scrollPosRef = useRef<number>(0);
 
   const providerId = getProviderIdFromToken();
+
+  // A new version was deployed while this tab was open: switch to it on page change,
+  // when nothing typed on the previous page can be lost.
+  useEffect(() => {
+    reloadIfUpdateReady();
+  }, [location.pathname]);
 
   useLayoutEffect(() => {
     window.history.scrollRestoration = "manual";
