@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Send, Trash2, Sparkles, ChevronRight, CornerDownLeft } from 'lucide-react';
+import { X, Send, Trash2, ChevronRight, CornerDownLeft } from 'lucide-react';
 import { useDarkMode } from '../context/DarkMode';
 import { useHafibot } from '../context/HafibotContext';
 import { useAuth } from '../context/AuthContext';
@@ -414,7 +414,6 @@ export default function Hafibot({ onBeforeOpen, chatWidth, onChatWidthChange }: 
             <div
               className="mb-2.5 bg-white dark:bg-[#0A0A0A] text-[#151515] dark:text-white px-3.5 py-2 shadow-xl border border-gray-200 dark:border-zinc-800 text-xs font-semibold max-w-xs flex items-center gap-2 rounded-xl pointer-events-auto"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#E5252A] shrink-0" />
               <span className="leading-snug">Need help finding anything? Ask Hafibot!</span>
               <button
                 onClick={() => setShowTooltip(false)}
@@ -431,7 +430,6 @@ export default function Hafibot({ onBeforeOpen, chatWidth, onChatWidthChange }: 
               onClick={handleOpenClick}
               className="hidden sm:inline-flex items-center gap-2 bg-white/95 dark:bg-[#0A0A0A]/95 border border-gray-300 dark:border-zinc-700 text-[#151515] dark:text-white hover:text-[#E5252A] hover:border-[#E5252A] px-3.5 py-2 shadow-lg font-bold text-xs tracking-wider uppercase transition-all duration-200 hover:scale-105 active:scale-95 rounded-full"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#E5252A]" />
               <span>Ask Hafibot AI</span>
             </button>
 
@@ -517,7 +515,7 @@ export default function Hafibot({ onBeforeOpen, chatWidth, onChatWidthChange }: 
             {messages.length <= 1 && (
               <div className="py-6 px-2 text-center flex flex-col items-center">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-black to-red-600 flex items-center justify-center shadow-lg shadow-red-600/25 mb-4 animate-pulse">
-                  <Sparkles className="w-7 h-7 text-white" />
+                  <Send className="w-7 h-7 text-white" />
                 </div>
                 <h2 className="text-xl md:text-2xl font-black text-black dark:text-white tracking-tight">
                   {userName ? `Hi ${userName}, what's the plan?` : "Hi! What can I help you find today?"}
