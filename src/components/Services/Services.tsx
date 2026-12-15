@@ -1,5 +1,6 @@
 // Services.tsx
 import type { Category, Service } from '@/api/types';
+import { stripRichText } from '@/utils/richText';
 import ErrorMessage from '@/components/ui/ErrorMessage';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Pagination from '@/components/ui/Pagination';
@@ -84,7 +85,7 @@ export default function Services() {
 
   const filteredServices = services.filter((service) => {
     const matchesSearch = service.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      service.description.toLowerCase().includes(searchQuery.toLowerCase());
+      stripRichText(service.description).toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory ? service.category_id === selectedCategory : true;
     return matchesSearch && matchesCategory;
   });

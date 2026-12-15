@@ -3,6 +3,8 @@ import { notify } from '@/utils/notify';
 import NestedFeatureBuilder from '@/components/NestedFeatureBuilder';
 import AdminSubscriptionReports from '@/components/DashboardParts/AdminParts/AdminSubscriptionReports';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import RichTextEditor from '@/components/ui/RichTextEditor';
+import { stripRichText } from '@/utils/richText';
 import { useAuth } from '@/context/AuthContext';
 import { useDarkMode } from '@/context/DarkMode';
 import { ServiceFeature } from '@/types/features';
@@ -1329,17 +1331,12 @@ export default function AdminDashboard() {
                   <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                     Description
                   </label>
-                  <textarea
+                  <RichTextEditor
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={setDescription}
                     required
-                    className={`w-full p-2.5 border text-sm ${
-                      darkMode
-                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                        : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                    } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all h-24`}
-                    style={{ borderRadius: '2px' }}
-                    placeholder="Short description of the service..."
+                    darkMode={darkMode}
+                    placeholder="Describe the service. Use the toolbar for bold text, headings and lists."
                   />
                 </div>
 
@@ -1549,16 +1546,12 @@ export default function AdminDashboard() {
                       <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                         Description
                       </label>
-                      <textarea
+                      <RichTextEditor
                         value={editServiceDescription}
-                        onChange={(e) => setEditServiceDescription(e.target.value)}
+                        onChange={setEditServiceDescription}
                         required
-                        className={`w-full p-2.5 border text-sm ${
-                          darkMode
-                            ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                            : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                        } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all h-24`}
-                        style={{ borderRadius: '2px' }}
+                        darkMode={darkMode}
+                        placeholder="Describe the service."
                       />
                     </div>
 
@@ -1749,7 +1742,7 @@ export default function AdminDashboard() {
                             {service.title}
                           </h4>
                           <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'} line-clamp-2`}>
-                            {service.description}
+                            {stripRichText(service.description)}
                           </p>
 
                           {/* Service Features */}

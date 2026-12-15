@@ -1,6 +1,7 @@
 // ServiceCard.tsx
 import { useState } from 'react';
 import type { Service } from '@/api/types';
+import { RichText, stripRichText } from '@/utils/richText';
 
 interface ServiceCardProps {
   service: Service;
@@ -9,7 +10,10 @@ interface ServiceCardProps {
 
 export default function ServiceCard({ service, darkMode }: ServiceCardProps) {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
-  const hasLongDescription = (service.description?.length ?? 0) > 90;
+  const plainDescription = stripRichText(service.description);
+  // Offer "View more" when the text is long, or when it has formatting the preview can't show.
+  const hasFormatting = plainDescription !== (service.description ?? '').trim();
+  const hasLongDescription = plainDescription.length > 90 || hasFormatting;
 
   return (
     <div
@@ -39,11 +43,19 @@ export default function ServiceCard({ service, darkMode }: ServiceCardProps) {
             {service.title}
           </h3>
           
-          <p className={`text-xs font-normal leading-relaxed mb-2 ${isDescriptionExpanded ? '' : 'line-clamp-2'} ${
-            darkMode ? 'text-gray-400' : 'text-[#666666]'
-          }`}>
-            {service.description}
-          </p>
+          {/* Collapsed: a plain two-line preview. Expanded: the full formatted description.
+              Links stay plain text here because the whole card is already a link. */}
+          {isDescriptionExpanded ? (
+            <RichText
+              text={service.description}
+              links={false}
+              className={`text-xs font-normal leading-relaxed mb-2 ${darkMode ? 'text-gray-400' : 'text-[#666666]'}`}
+            />
+          ) : (
+            <p className={`text-xs font-normal leading-relaxed mb-2 line-clamp-2 ${darkMode ? 'text-gray-400' : 'text-[#666666]'}`}>
+              {plainDescription}
+            </p>
+          )}
 
           {hasLongDescription && (
             <button

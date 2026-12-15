@@ -9,6 +9,7 @@ import { FaSearch } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDarkMode } from '../context/DarkMode';
 import { cachedFetch } from '../utils/cachedFetch';
+import { RichText } from '../utils/richText';
 import blankProfileImage from './images/blankProfileImage.png';
 import { ChevronRight, MapPin, Package, Users } from 'lucide-react';
 import { API_BASE } from '../api/apiClient';
@@ -412,9 +413,7 @@ export default function ServiceDetailPage() {
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight uppercase">
               {service?.title || 'Service'}
             </h1>
-            <p className={`text-sm leading-6 ${mutedText} mt-2 max-w-2xl`}>
-              {service?.description}
-            </p>
+            <RichText text={service?.description} className={`text-sm leading-6 ${mutedText} mt-2 max-w-2xl`} />
           </div>
 
           <div className="py-16">
@@ -453,9 +452,7 @@ export default function ServiceDetailPage() {
           <h1 className={`text-2xl font-bold tracking-tighter uppercase ${darkMode ? 'text-white' : 'text-black'}`}>
             {service.title}
           </h1>
-          <p className={`text-sm ${mutedText} mt-2 max-w-2xl`}>
-            {service.description}
-          </p>
+          <RichText text={service.description} className={`text-sm leading-6 ${mutedText} mt-2 max-w-2xl`} />
         </div>
 
         {/* Search and Controls - Compact row */}

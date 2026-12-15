@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { useDarkMode } from '../context/DarkMode';
 import { cachedFetch } from '../utils/cachedFetch';
+import { stripRichText } from '../utils/richText';
 
 import interiorDesignImage from "./images/bg_images/interior_design.jpg"
 import clothesShoppingImage from "./images/bg_images/clothes_shopping.avif"
@@ -527,7 +528,7 @@ const HomePage = () => {
                 {service.title}
               </h3>
               <p className="mt-1 text-xs text-black/80 dark:text-gray-300 line-clamp-2">
-                {service.description}
+                {stripRichText(service.description)}
               </p>
             </div>
             <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
