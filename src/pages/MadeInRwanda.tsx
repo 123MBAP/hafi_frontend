@@ -1,5 +1,4 @@
 import { notify } from '@/utils/notify';
-import { RichText, stripRichText } from '@/utils/richText';
 import { useDarkMode } from "@/context/DarkMode";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -84,12 +83,6 @@ function ProductCard({ product, darkMode, onView }: {
   darkMode: boolean;
   onView: (id: string) => void;
 }) {
-  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
-  const plainDescription = stripRichText(product.description);
-  // Same rule as the service cards: offer "View more" for long text or text with line breaks/formatting.
-  const hasLongDescription =
-    plainDescription.length > 90 || plainDescription !== (product.description ?? '').trim();
-
   return (
     <div
       className={`group cursor-pointer rounded-xl overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 flex flex-col h-full ${
@@ -140,40 +133,11 @@ function ProductCard({ product, darkMode, onView }: {
           </h3>
 
           {product.description && (
-            <>
-              {/* Collapsed: a two-line preview. Expanded: the full description with its line breaks. */}
-              {isDescriptionExpanded ? (
-                <RichText
-                  text={product.description}
-                  links={false}
-                  className={`text-[11px] font-normal mb-2 leading-relaxed ${darkMode ? 'text-gray-400' : 'text-[#666666]'}`}
-                />
-              ) : (
-                <p className={`text-[11px] font-normal line-clamp-2 mb-2 leading-relaxed ${
-                  darkMode ? 'text-gray-400' : 'text-[#666666]'
-                }`}>
-                  {plainDescription}
-                </p>
-              )}
-
-              {hasLongDescription && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    // Toggle the text only; don't open the product.
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setIsDescriptionExpanded((prev) => !prev);
-                  }}
-                  aria-expanded={isDescriptionExpanded}
-                  className={`text-[11px] font-bold uppercase tracking-wider mb-2 transition-colors ${
-                    darkMode ? 'text-red-400 hover:text-red-300' : 'text-[#E5252A] hover:text-[#C81E23]'
-                  }`}
-                >
-                  {isDescriptionExpanded ? 'View less' : 'View more'}
-                </button>
-              )}
-            </>
+            <p className={`text-[11px] font-normal line-clamp-2 mb-2 leading-relaxed ${
+              darkMode ? 'text-gray-400' : 'text-[#666666]'
+            }`}>
+              {product.description}
+            </p>
           )}
         </div>
 
