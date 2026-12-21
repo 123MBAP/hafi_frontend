@@ -281,12 +281,12 @@ export default function AdminPlansPage() {
 
   return (
     <div className={`min-h-screen p-6 max-w-7xl mx-auto transition-colors duration-300 ${
-      darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'
+      darkMode ? 'bg-gray-950 text-white' : 'bg-gray-50 text-gray-900'
     }`}>
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center space-x-4 mb-4">
-          <div className="p-3 bg-emerald-500 shadow-md text-white" style={{ borderRadius: '2px' }}>
+          <div className="p-3 bg-red-600 shadow-md text-white" style={{ borderRadius: '12px' }}>
             <Package className="w-6 h-6" />
           </div>
           <div>
@@ -301,18 +301,18 @@ export default function AdminPlansPage() {
 
         {/* Tab Navigation */}
         <div className={`flex space-x-1 p-1 max-w-md border ${
-          darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
-        }`} style={{ borderRadius: '2px' }}>
+          darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
+        }`} style={{ borderRadius: '12px' }}>
           <button
             onClick={() => setActiveTab('plans')}
             className={`flex items-center justify-center space-x-2 px-6 py-3 font-semibold uppercase text-xs tracking-wider transition-all duration-200 flex-1 ${
               activeTab === 'plans'
-                ? 'bg-emerald-500 text-white shadow-sm'
+                ? 'bg-red-600 text-white shadow-sm'
                 : darkMode 
                   ? 'text-gray-400 hover:text-white hover:bg-gray-800' 
-                  : 'text-gray-600 hover:text-emerald-600 hover:bg-gray-100'
+                  : 'text-gray-600 hover:text-red-600 hover:bg-gray-100'
             }`}
-            style={{ borderRadius: '2px' }}
+            style={{ borderRadius: '12px' }}
           >
             <Package className="w-4 h-4" />
             <span>Storage Plans</span>
@@ -321,12 +321,12 @@ export default function AdminPlansPage() {
             onClick={() => setActiveTab('storage-pricing')}
             className={`flex items-center justify-center space-x-2 px-6 py-3 font-semibold uppercase text-xs tracking-wider transition-all duration-200 flex-1 ${
               activeTab === 'storage-pricing'
-                ? 'bg-emerald-500 text-white shadow-sm'
+                ? 'bg-red-600 text-white shadow-sm'
                 : darkMode 
                   ? 'text-gray-400 hover:text-white hover:bg-gray-800' 
-                  : 'text-gray-600 hover:text-emerald-600 hover:bg-gray-100'
+                  : 'text-gray-600 hover:text-red-600 hover:bg-gray-100'
             }`}
-            style={{ borderRadius: '2px' }}
+            style={{ borderRadius: '12px' }}
           >
             <DollarSign className="w-4 h-4" />
             <span>Storage Pricing</span>
@@ -342,23 +342,23 @@ export default function AdminPlansPage() {
             darkMode 
               ? 'bg-gray-900 border-gray-800' 
               : 'bg-white border-gray-200 shadow-sm'
-          }`} style={{ borderRadius: '2px' }}>
+          }`} style={{ borderRadius: '12px' }}>
             <div className={`p-8 border-b ${
-              darkMode ? 'border-gray-800' : 'border-gray-150'
+              darkMode ? 'border-gray-800' : 'border-gray-100'
             }`}>
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center space-x-3">
                   <div className={`p-2.5 ${
-                    darkMode ? 'bg-emerald-950/40' : 'bg-emerald-50'
-                  }`} style={{ borderRadius: '2px' }}>
+                    darkMode ? 'bg-red-950/40' : 'bg-red-50'
+                  }`} style={{ borderRadius: '12px' }}>
                     {editingId ? (
-                      <Edit3 className="w-5 h-5 text-emerald-600" />
+                      <Edit3 className="w-5 h-5 text-red-600" />
                     ) : (
-                      <Plus className="w-5 h-5 text-emerald-600" />
+                      <Plus className="w-5 h-5 text-red-600" />
                     )}
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold uppercase tracking-wider text-gray-805">
+                    <h2 className="text-lg font-extrabold uppercase tracking-wider text-black dark:text-white">
                       {editingId ? 'Edit Storage Plan' : 'Create New Storage Plan'}
                     </h2>
                     <p className={`text-xs mt-0.5 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
@@ -374,7 +374,7 @@ export default function AdminPlansPage() {
                         ? 'text-gray-400 hover:bg-gray-800 hover:text-white' 
                         : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -384,7 +384,7 @@ export default function AdminPlansPage() {
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Basic Information */}
                 {!editingId && !plans.some(p => p.name === 'PREMIUM_SHOP') && (
-                  <div className="p-4 border border-amber-550/20 bg-amber-550/10 text-amber-550 dark:text-amber-400 text-xs flex items-center justify-between mb-4" style={{ borderRadius: '2px' }}>
+                  <div className="p-4 border border-amber-500/20 bg-amber-500/10 text-amber-500 dark:text-amber-400 text-xs flex items-center justify-between mb-4" style={{ borderRadius: '12px' }}>
                     <div className="flex items-center space-x-2">
                       <Crown className="w-5 h-5 text-amber-500 animate-pulse animate-duration-1000" />
                       <div>
@@ -425,7 +425,7 @@ export default function AdminPlansPage() {
                           });
                         }
                       }}
-                      className="rounded border-gray-300 dark:border-gray-700 text-amber-500 focus:ring-amber-550 w-4 h-4 cursor-pointer"
+                      className="rounded border-gray-300 dark:border-gray-700 text-amber-500 focus:ring-amber-500 w-4 h-4 cursor-pointer"
                     />
                   </div>
                 )}
@@ -439,7 +439,7 @@ export default function AdminPlansPage() {
                     </label>
                     <div className="relative">
                       <Shield className={`absolute left-3 top-3 w-5 h-5 ${
-                        darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                        darkMode ? 'text-red-600' : 'text-red-600'
                       }`} />
                       <input
                         type="text"
@@ -447,17 +447,17 @@ export default function AdminPlansPage() {
                         value={form.name}
                         onChange={e => setForm({ ...form, name: e.target.value.toUpperCase() })}
                         disabled={editingId ? plans.find(p => p.id === editingId)?.name === 'PREMIUM_SHOP' : false}
-                        className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                        className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                           darkMode 
-                            ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500 disabled:bg-gray-850 disabled:text-gray-500' 
-                            : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400 disabled:bg-gray-100 disabled:text-gray-400'
+                            ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500 disabled:bg-gray-850 disabled:text-gray-500' 
+                            : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400 disabled:bg-gray-100 disabled:text-gray-400'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                         required
                       />
                     </div>
                     {editingId && plans.find(p => p.id === editingId)?.name === 'PREMIUM_SHOP' && (
-                      <p className="text-[10px] text-amber-550 dark:text-amber-400 font-bold mt-1.5 flex items-center gap-1">
+                      <p className="text-[10px] text-amber-500 dark:text-amber-400 font-bold mt-1.5 flex items-center gap-1">
                         <Crown className="w-3.5 h-3.5" />
                         Editing Unified VIP Shop Plan. Internal name key is locked to PREMIUM_SHOP.
                       </p>
@@ -471,19 +471,19 @@ export default function AdminPlansPage() {
                     </label>
                     <div className="relative">
                       <FileText className={`absolute left-3 top-3 w-5 h-5 ${
-                        darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                        darkMode ? 'text-red-600' : 'text-red-600'
                       }`} />
                       <input
                         type="text"
                         placeholder="e.g., Basic Plan, Premium Plan"
                         value={form.display_name}
                         onChange={e => setForm({ ...form, display_name: e.target.value })}
-                        className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                        className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                           darkMode 
-                            ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500' 
-                            : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                            ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                            : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                         required
                       />
                     </div>
@@ -492,10 +492,10 @@ export default function AdminPlansPage() {
 
                 {/* Pricing Section */}
                 <div className={`p-6 border ${
-                  darkMode ? 'bg-gray-850/40 border-gray-850' : 'bg-gray-50 border-gray-150'
-                }`} style={{ borderRadius: '2px' }}>
+                  darkMode ? 'bg-gray-900/40 border-gray-850' : 'bg-gray-50 border-gray-100'
+                }`} style={{ borderRadius: '12px' }}>
                   <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
-                    darkMode ? 'text-emerald-400' : 'text-emerald-700'
+                    darkMode ? 'text-red-400' : 'text-red-700'
                   }`}>
                     <DollarSign className="w-4 h-4 mr-2" />
                     Pricing Configuration
@@ -509,7 +509,7 @@ export default function AdminPlansPage() {
                       </label>
                       <div className="relative">
                         <DollarSign className={`absolute left-3 top-3 w-5 h-5 ${
-                          darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                          darkMode ? 'text-red-600' : 'text-red-600'
                         }`} />
                         <input
                           type="number"
@@ -517,12 +517,12 @@ export default function AdminPlansPage() {
                           placeholder="0.00"
                           value={form.price_monthly}
                           onChange={e => setForm({ ...form, price_monthly: e.target.value })}
-                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                             darkMode 
-                              ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500' 
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                              ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                           required
                         />
                       </div>
@@ -535,7 +535,7 @@ export default function AdminPlansPage() {
                       </label>
                       <div className="relative">
                         <Calendar className={`absolute left-3 top-3 w-5 h-5 ${
-                          darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                          darkMode ? 'text-red-600' : 'text-red-600'
                         }`} />
                         <input
                           type="number"
@@ -543,12 +543,12 @@ export default function AdminPlansPage() {
                           placeholder="0.00"
                           value={form.price_yearly}
                           onChange={e => setForm({ ...form, price_yearly: e.target.value })}
-                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                             darkMode 
-                              ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500' 
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                              ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                           required
                         />
                       </div>
@@ -558,10 +558,10 @@ export default function AdminPlansPage() {
 
                 {/* Storage Configuration */}
                 <div className={`p-6 border ${
-                  darkMode ? 'bg-gray-850/40 border-gray-855' : 'bg-gray-50 border-gray-150'
-                }`} style={{ borderRadius: '2px' }}>
+                  darkMode ? 'bg-gray-900/40 border-gray-900' : 'bg-gray-50 border-gray-100'
+                }`} style={{ borderRadius: '12px' }}>
                   <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
-                    darkMode ? 'text-emerald-400' : 'text-emerald-700'
+                    darkMode ? 'text-red-400' : 'text-red-700'
                   }`}>
                     <HardDrive className="w-4 h-4 mr-2" />
                     Storage Configuration
@@ -575,25 +575,25 @@ export default function AdminPlansPage() {
                       </label>
                       <div className="relative">
                         <Database className={`absolute left-3 top-3 w-5 h-5 ${
-                          darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                          darkMode ? 'text-red-600' : 'text-red-600'
                         }`} />
                         <input
                           type="number"
                           placeholder="100"
                           value={form.base_storage_mb}
                           onChange={e => setForm({ ...form, base_storage_mb: e.target.value })}
-                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                             darkMode 
-                              ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500' 
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                              ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                           required
                         />
                       </div>
                       {form.base_storage_mb && (
                         <p className={`text-xs font-semibold mt-2 ${
-                          darkMode ? 'text-emerald-400' : 'text-emerald-600'
+                          darkMode ? 'text-red-400' : 'text-red-600'
                         }`}>
                           {(Number(form.base_storage_mb) / 1024).toFixed(2)} GB total storage
                         </p>
@@ -607,19 +607,19 @@ export default function AdminPlansPage() {
                       </label>
                       <div className="relative">
                         <Upload className={`absolute left-3 top-3 w-5 h-5 ${
-                          darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                          darkMode ? 'text-red-600' : 'text-red-600'
                         }`} />
                         <input
                           type="number"
                           placeholder="50"
                           value={form.max_file_size_mb}
                           onChange={e => setForm({ ...form, max_file_size_mb: e.target.value })}
-                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                             darkMode 
-                              ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500' 
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                              ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                           required
                         />
                       </div>
@@ -629,10 +629,10 @@ export default function AdminPlansPage() {
 
                 {/* Upload Limits */}
                 <div className={`p-6 border ${
-                  darkMode ? 'bg-gray-855/40 border-gray-855' : 'bg-gray-50 border-gray-150'
-                }`} style={{ borderRadius: '2px' }}>
+                  darkMode ? 'bg-gray-950/40 border-gray-900' : 'bg-gray-50 border-gray-100'
+                }`} style={{ borderRadius: '12px' }}>
                   <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
-                    darkMode ? 'text-emerald-400' : 'text-emerald-700'
+                    darkMode ? 'text-red-400' : 'text-red-700'
                   }`}>
                     <Settings className="w-4 h-4 mr-2" />
                     Upload Limits
@@ -646,19 +646,19 @@ export default function AdminPlansPage() {
                       </label>
                       <div className="relative">
                         <ShoppingBag className={`absolute left-3 top-3 w-5 h-5 ${
-                          darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                          darkMode ? 'text-red-600' : 'text-red-600'
                         }`} />
                         <input
                           type="number"
                           placeholder="Unlimited (leave empty)"
                           value={form.max_products}
                           onChange={e => setForm({ ...form, max_products: e.target.value })}
-                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                             darkMode 
-                              ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-550' 
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                              ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                         />
                       </div>
                     </div>
@@ -670,19 +670,19 @@ export default function AdminPlansPage() {
                       </label>
                       <div className="relative">
                         <Wrench className={`absolute left-3 top-3 w-5 h-5 ${
-                          darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                          darkMode ? 'text-red-600' : 'text-red-600'
                         }`} />
                         <input
                           type="number"
                           placeholder="Unlimited (leave empty)"
                           value={form.max_services}
                           onChange={e => setForm({ ...form, max_services: e.target.value })}
-                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                          className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                             darkMode 
-                              ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-550' 
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                              ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                         />
                       </div>
                     </div>
@@ -691,44 +691,44 @@ export default function AdminPlansPage() {
 
                 {/* Feature Toggles */}
                 <div className={`p-6 border ${
-                  darkMode ? 'bg-gray-855/40 border-gray-855' : 'bg-gray-50 border-gray-150'
-                }`} style={{ borderRadius: '2px' }}>
+                  darkMode ? 'bg-gray-950/40 border-gray-900' : 'bg-gray-50 border-gray-100'
+                }`} style={{ borderRadius: '12px' }}>
                   <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
-                    darkMode ? 'text-emerald-400' : 'text-emerald-700'
+                    darkMode ? 'text-red-400' : 'text-red-700'
                   }`}>
                     <Zap className="w-4 h-4 mr-2" />
                     Feature Access
                   </h3>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="flex items-center space-x-3 p-3 border border-gray-200 dark:border-gray-750 bg-white/50 dark:bg-gray-800/50" style={{ borderRadius: '2px' }}>
+                    <div className="flex items-center space-x-3 p-3 border border-gray-200 dark:border-gray-800 bg-white/50 dark:bg-gray-800/50" style={{ borderRadius: '12px' }}>
                       <input
                         type="checkbox"
                         id="can_upload_videos"
                         checked={form.can_upload_videos}
                         onChange={e => setForm({ ...form, can_upload_videos: e.target.checked })}
-                        className="h-5 w-5 text-emerald-600 focus:ring-emerald-500 border-gray-300 transition-all duration-200"
-                        style={{ borderRadius: '2px' }}
+                        className="h-5 w-5 text-red-600 focus:ring-red-600 border-gray-300 transition-all duration-200"
+                        style={{ borderRadius: '12px' }}
                       />
                       <label htmlFor="can_upload_videos" className={`flex items-center space-x-2 text-sm font-semibold cursor-pointer ${
                         darkMode ? 'text-gray-300' : 'text-gray-700'
                       }`}>
-                        <Upload className="w-4 h-4 text-emerald-500" />
+                        <Upload className="w-4 h-4 text-red-600" />
                         <span>Allow Video Uploads</span>
                       </label>
                     </div>
-                    <div className="flex items-center space-x-3 p-3 border border-gray-200 dark:border-gray-750 bg-white/50 dark:bg-gray-800/50" style={{ borderRadius: '2px' }}>
+                    <div className="flex items-center space-x-3 p-3 border border-gray-200 dark:border-gray-800 bg-white/50 dark:bg-gray-800/50" style={{ borderRadius: '12px' }}>
                       <input
                         type="checkbox"
                         id="can_use_analytics"
                         checked={form.can_use_analytics}
                         onChange={e => setForm({ ...form, can_use_analytics: e.target.checked })}
-                        className="h-5 w-5 text-emerald-600 focus:ring-emerald-500 border-gray-300 transition-all duration-200"
-                        style={{ borderRadius: '2px' }}
+                        className="h-5 w-5 text-red-600 focus:ring-red-600 border-gray-300 transition-all duration-200"
+                        style={{ borderRadius: '12px' }}
                       />
                       <label htmlFor="can_use_analytics" className={`flex items-center space-x-2 text-sm font-semibold cursor-pointer ${
                         darkMode ? 'text-gray-300' : 'text-gray-700'
                       }`}>
-                        <BarChart3 className="w-4 h-4 text-emerald-500" />
+                        <BarChart3 className="w-4 h-4 text-red-600" />
                         <span>Analytics Access</span>
                       </label>
                     </div>
@@ -748,22 +748,22 @@ export default function AdminPlansPage() {
                       placeholder="0"
                       value={form.sort_order}
                       onChange={e => setForm({ ...form, sort_order: e.target.value })}
-                      className={`w-full p-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                      className={`w-full p-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                         darkMode 
-                          ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500' 
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                          ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                       }`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                     />
                   </div>
-                  <div className="flex items-center space-x-3 p-3 border border-gray-200 dark:border-gray-750 bg-white/50 dark:bg-gray-800/50 self-end" style={{ borderRadius: '2px', height: '46px' }}>
+                  <div className="flex items-center space-x-3 p-3 border border-gray-200 dark:border-gray-800 bg-white/50 dark:bg-gray-800/50 self-end" style={{ borderRadius: '12px', height: '46px' }}>
                     <input
                       type="checkbox"
                       id="is_active"
                       checked={form.is_active}
                       onChange={e => setForm({ ...form, is_active: e.target.checked })}
-                      className="h-5 w-5 text-emerald-600 focus:ring-emerald-500 border-gray-300 transition-all duration-200"
-                      style={{ borderRadius: '2px' }}
+                      className="h-5 w-5 text-red-600 focus:ring-red-600 border-gray-300 transition-all duration-200"
+                      style={{ borderRadius: '12px' }}
                     />
                     <label htmlFor="is_active" className={`flex items-center space-x-2 text-sm font-semibold cursor-pointer ${
                       darkMode ? 'text-gray-300' : 'text-gray-700'
@@ -783,18 +783,18 @@ export default function AdminPlansPage() {
                   </label>
                   <div className="relative">
                     <Star className={`absolute left-3 top-3 w-5 h-5 ${
-                      darkMode ? 'text-emerald-500' : 'text-emerald-600'
+                      darkMode ? 'text-red-600' : 'text-red-600'
                     }`} />
                     <textarea
                       placeholder="e.g., Unlimited products, Video uploads, Analytics, Priority support"
                       value={form.features}
                       onChange={e => setForm({ ...form, features: e.target.value })}
-                      className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                      className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                         darkMode 
-                          ? 'bg-gray-800 border-gray-750 text-white placeholder-gray-500' 
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
+                          ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                       } h-20`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                       required
                     />
                   </div>
@@ -807,10 +807,10 @@ export default function AdminPlansPage() {
                     disabled={isSubmitting}
                     className={`flex items-center space-x-2 px-8 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
                       darkMode 
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
-                        : 'bg-emerald-50 hover:bg-emerald-600 text-white'
+                        ? 'bg-red-600 hover:bg-black text-white' 
+                        : 'bg-red-50 hover:bg-black text-white'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     {isSubmitting ? (
                       <>
@@ -837,11 +837,11 @@ export default function AdminPlansPage() {
           {/* Plans List */}
           <div>
             <h3 className="text-xl font-bold uppercase tracking-wider mb-6 flex items-center">
-              <Package className="w-5 h-5 mr-3 text-emerald-500" />
+              <Package className="w-5 h-5 mr-3 text-red-600" />
               Current Storage Plans
               <span className={`ml-3 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${
-                darkMode ? 'bg-gray-800 text-gray-300 border border-gray-700' : 'bg-gray-100 text-gray-750 border border-gray-200'
-              }`} style={{ borderRadius: '2px' }}>
+                darkMode ? 'bg-gray-900 text-gray-300 border border-gray-800' : 'bg-gray-100 text-gray-800 border border-gray-200'
+              }`} style={{ borderRadius: '12px' }}>
                 {plans.length} plans
               </span>
             </h3>
@@ -852,10 +852,10 @@ export default function AdminPlansPage() {
                   key={plan.id}
                   className={`border transition-all duration-300 ${
                     darkMode 
-                      ? 'bg-gray-900 border-gray-800 hover:border-emerald-600/40' 
-                      : 'bg-white border-gray-200 hover:border-emerald-500/40 shadow-sm'
+                      ? 'bg-gray-900 border-gray-800 hover:border-red-600/40' 
+                      : 'bg-white border-gray-200 hover:border-red-500/40 shadow-sm'
                   }`}
-                  style={{ animationDelay: `${index * 100}ms`, borderRadius: '2px' }}
+                  style={{ animationDelay: `${index * 100}ms`, borderRadius: '12px' }}
                 >
                   <div className="p-6">
                     <div className="flex justify-between items-start mb-4">
@@ -865,14 +865,14 @@ export default function AdminPlansPage() {
                             {plan.display_name || plan.name}
                           </h3>
                           <span className={`px-2 py-0.5 text-xs font-bold uppercase tracking-wider border ${
-                            darkMode ? 'bg-emerald-950/40 border-emerald-800/50 text-emerald-450' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                          }`} style={{ borderRadius: '2px' }}>
+                            darkMode ? 'bg-red-950/40 border-red-800/50 text-red-400' : 'bg-red-50 border-red-200 text-red-700'
+                          }`} style={{ borderRadius: '12px' }}>
                             {plan.name}
                           </span>
                           {!plan.is_active && (
                             <span className={`px-2 py-0.5 text-xs font-bold uppercase tracking-wider border ${
                               darkMode ? 'bg-red-950/40 border-red-800/50 text-red-400' : 'bg-red-50 border-red-200 text-red-700'
-                            }`} style={{ borderRadius: '2px' }}>
+                            }`} style={{ borderRadius: '12px' }}>
                               INACTIVE
                             </span>
                           )}
@@ -880,8 +880,8 @@ export default function AdminPlansPage() {
 
                         {/* Pricing Card */}
                         <div className={`p-4 border mb-4 ${
-                          darkMode ? 'bg-gray-800/40 border-gray-800' : 'bg-gray-50 border-gray-150'
-                        }`} style={{ borderRadius: '2px' }}>
+                          darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-gray-50 border-gray-100'
+                        }`} style={{ borderRadius: '12px' }}>
                           <div className="flex items-center justify-between">
                             <div>
                               <div className={`text-2xl font-black tracking-tight ${
@@ -899,8 +899,8 @@ export default function AdminPlansPage() {
                               </div>
                             </div>
                             <div className={`p-2.5 ${
-                              darkMode ? 'bg-emerald-950/40 text-emerald-400' : 'bg-emerald-50 text-emerald-600'
-                            }`} style={{ borderRadius: '2px' }}>
+                              darkMode ? 'bg-red-950/40 text-red-400' : 'bg-red-50 text-red-600'
+                            }`} style={{ borderRadius: '12px' }}>
                               <HardDrive className="w-5 h-5" />
                             </div>
                           </div>
@@ -909,16 +909,16 @@ export default function AdminPlansPage() {
                         {/* Features Grid */}
                         <div className="grid grid-cols-2 gap-4 mb-4">
                           <div className={`p-3 border ${
-                            darkMode ? 'bg-gray-850/30 border-gray-800' : 'bg-gray-50 border-gray-150'
-                          }`} style={{ borderRadius: '2px' }}>
+                            darkMode ? 'bg-gray-900/30 border-gray-800' : 'bg-gray-50 border-gray-100'
+                          }`} style={{ borderRadius: '12px' }}>
                             <div className={`text-xs font-bold uppercase tracking-wider mb-0.5 ${
                               darkMode ? 'text-gray-500' : 'text-gray-400'
                             }`}>Storage</div>
                             <div className="font-bold text-sm">{(plan.base_storage_mb / 1024).toFixed(2)} GB</div>
                           </div>
                           <div className={`p-3 border ${
-                            darkMode ? 'bg-gray-855/30 border-gray-800' : 'bg-gray-50 border-gray-150'
-                          }`} style={{ borderRadius: '2px' }}>
+                            darkMode ? 'bg-gray-950/30 border-gray-800' : 'bg-gray-50 border-gray-100'
+                          }`} style={{ borderRadius: '12px' }}>
                             <div className={`text-xs font-bold uppercase tracking-wider mb-0.5 ${
                               darkMode ? 'text-gray-500' : 'text-gray-400'
                             }`}>Max File</div>
@@ -930,41 +930,41 @@ export default function AdminPlansPage() {
                         <div className="flex flex-wrap gap-2 mb-4">
                           {plan.can_upload_videos && (
                             <span className={`px-2.5 py-1 text-xs font-bold uppercase tracking-wider border flex items-center space-x-1 ${
-                              darkMode ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-700'
-                            }`} style={{ borderRadius: '2px' }}>
-                              <Upload className="w-3 h-3 text-emerald-555" />
+                              darkMode ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-700'
+                            }`} style={{ borderRadius: '12px' }}>
+                              <Upload className="w-3 h-3 text-red-600" />
                               <span>Videos</span>
                             </span>
                           )}
                           {plan.can_use_analytics && (
                             <span className={`px-2.5 py-1 text-xs font-bold uppercase tracking-wider border flex items-center space-x-1 ${
-                              darkMode ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-700'
-                            }`} style={{ borderRadius: '2px' }}>
-                              <BarChart3 className="w-3 h-3 text-emerald-555" />
+                              darkMode ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-700'
+                            }`} style={{ borderRadius: '12px' }}>
+                              <BarChart3 className="w-3 h-3 text-red-600" />
                               <span>Analytics</span>
                             </span>
                           )}
                           <span className={`px-2.5 py-1 text-xs font-bold uppercase tracking-wider border ${
-                            darkMode ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-750'
-                          }`} style={{ borderRadius: '2px' }}>
+                            darkMode ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-800'
+                          }`} style={{ borderRadius: '12px' }}>
                             {plan.max_products || '∞'} Products
                           </span>
                           <span className={`px-2.5 py-1 text-xs font-bold uppercase tracking-wider border ${
-                            darkMode ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-755'
-                          }`} style={{ borderRadius: '2px' }}>
+                            darkMode ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-800'
+                          }`} style={{ borderRadius: '12px' }}>
                             {plan.max_services || '∞'} Services
                           </span>
                         </div>
 
                         {/* Features List */}
                         <div className={`p-3 border ${
-                          darkMode ? 'bg-gray-900/50 border-gray-800' : 'bg-gray-50 border-gray-150'
-                        }`} style={{ borderRadius: '2px' }}>
+                          darkMode ? 'bg-gray-950/50 border-gray-800' : 'bg-gray-50 border-gray-100'
+                        }`} style={{ borderRadius: '12px' }}>
                           <div className={`text-xs font-bold uppercase tracking-wider mb-2 ${
                             darkMode ? 'text-gray-400' : 'text-gray-600'
                           }`}>Features:</div>
                           <p className={`text-sm font-semibold ${
-                            darkMode ? 'text-gray-300' : 'text-gray-750'
+                            darkMode ? 'text-gray-300' : 'text-gray-800'
                           }`}>
                             {Array.isArray(plan.features) ? plan.features.join(", ") : plan.features}
                           </p>
@@ -978,10 +978,10 @@ export default function AdminPlansPage() {
                         onClick={() => startEditing(plan)}
                         className={`flex items-center space-x-1.5 px-4 py-2 font-bold uppercase text-xs tracking-wider transition-colors duration-200 ${
                           darkMode 
-                            ? 'bg-gray-800 text-yellow-500 hover:bg-gray-750' 
+                            ? 'bg-gray-900 text-yellow-500 hover:bg-gray-800' 
                             : 'bg-gray-100 text-yellow-600 hover:bg-gray-200'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Edit</span>
@@ -990,10 +990,10 @@ export default function AdminPlansPage() {
                         onClick={() => deletePlan(plan.id)}
                         className={`flex items-center space-x-1.5 px-4 py-2 font-bold uppercase text-xs tracking-wider transition-colors duration-200 ${
                           darkMode 
-                            ? 'bg-gray-800 text-red-400 hover:bg-gray-750' 
+                            ? 'bg-gray-900 text-red-400 hover:bg-gray-800' 
                             : 'bg-gray-100 text-red-500 hover:bg-gray-200'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Delete</span>
@@ -1013,16 +1013,16 @@ export default function AdminPlansPage() {
           darkMode 
             ? 'bg-gray-900 border-gray-800' 
             : 'bg-white border-gray-200 shadow-sm'
-        }`} style={{ borderRadius: '2px' }}>
+        }`} style={{ borderRadius: '12px' }}>
           <div className="p-8">
             <div className="flex items-center space-x-3 mb-6">
               <div className={`p-2.5 ${
-                darkMode ? 'bg-emerald-950/40' : 'bg-emerald-50'
-              }`} style={{ borderRadius: '2px' }}>
-                <DollarSign className="w-5 h-5 text-emerald-600" />
+                darkMode ? 'bg-red-950/40' : 'bg-red-50'
+              }`} style={{ borderRadius: '12px' }}>
+                <DollarSign className="w-5 h-5 text-red-600" />
               </div>
               <div>
-                <h2 className="text-lg font-bold uppercase tracking-wider text-gray-805">Extra Storage Pricing</h2>
+                <h2 className="text-lg font-extrabold uppercase tracking-wider text-black dark:text-white">Extra Storage Pricing</h2>
                 <p className={`text-xs mt-0.5 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
                   Configure pricing for additional storage beyond plan limits
                 </p>
@@ -1032,11 +1032,11 @@ export default function AdminPlansPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
               {/* Monthly Pricing */}
               <div className={`p-6 border ${
-                darkMode ? 'bg-gray-850/40 border-gray-800' : 'bg-gray-50 border-gray-150'
-              }`} style={{ borderRadius: '2px' }}>
+                darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-gray-50 border-gray-100'
+              }`} style={{ borderRadius: '12px' }}>
                 <div className="flex items-center space-x-3 mb-4">
-                  <Calendar className={`w-5 h-5 ${darkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
-                  <h3 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                  <Calendar className={`w-5 h-5 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
+                  <h3 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-red-400' : 'text-red-700'}`}>
                     Monthly Pricing
                   </h3>
                 </div>
@@ -1047,7 +1047,7 @@ export default function AdminPlansPage() {
                 </label>
                 <div className="relative">
                   <DollarSign className={`absolute left-3 top-3 w-5 h-5 ${
-                    darkMode ? 'text-emerald-555' : 'text-emerald-600'
+                    darkMode ? 'text-red-600' : 'text-red-600'
                   }`} />
                   <input
                     type="number"
@@ -1057,12 +1057,12 @@ export default function AdminPlansPage() {
                       ...storagePricing, 
                       price_per_gb_monthly: Number(e.target.value)
                     })}
-                    className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                    className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                       darkMode 
-                        ? 'bg-gray-800 border-gray-750 text-white' 
-                        : 'bg-white border-gray-250 text-gray-900'
+                        ? 'bg-gray-900 border-gray-800 text-white' 
+                        : 'bg-white border-gray-200 text-gray-900'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   />
                 </div>
                 <p className={`text-xs font-semibold mt-2 ${
@@ -1074,11 +1074,11 @@ export default function AdminPlansPage() {
 
               {/* Yearly Pricing */}
               <div className={`p-6 border ${
-                darkMode ? 'bg-gray-850/40 border-gray-850' : 'bg-gray-50 border-gray-150'
-              }`} style={{ borderRadius: '2px' }}>
+                darkMode ? 'bg-gray-900/40 border-gray-850' : 'bg-gray-50 border-gray-100'
+              }`} style={{ borderRadius: '12px' }}>
                 <div className="flex items-center space-x-3 mb-4">
-                  <Calendar className={`w-5 h-5 ${darkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
-                  <h3 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                  <Calendar className={`w-5 h-5 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
+                  <h3 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-red-400' : 'text-red-700'}`}>
                     Yearly Pricing
                   </h3>
                 </div>
@@ -1089,7 +1089,7 @@ export default function AdminPlansPage() {
                 </label>
                 <div className="relative">
                   <DollarSign className={`absolute left-3 top-3 w-5 h-5 ${
-                    darkMode ? 'text-emerald-555' : 'text-emerald-600'
+                    darkMode ? 'text-red-600' : 'text-red-600'
                   }`} />
                   <input
                     type="number"
@@ -1099,12 +1099,12 @@ export default function AdminPlansPage() {
                       ...storagePricing, 
                       price_per_gb_yearly: Number(e.target.value)
                     })}
-                    className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+                    className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
                       darkMode 
-                        ? 'bg-gray-800 border-gray-750 text-white' 
-                        : 'bg-white border-gray-250 text-gray-900'
+                        ? 'bg-gray-900 border-gray-800 text-white' 
+                        : 'bg-white border-gray-200 text-gray-900'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   />
                 </div>
                 <p className={`text-xs font-semibold mt-2 ${
@@ -1117,33 +1117,33 @@ export default function AdminPlansPage() {
 
             {/* Pricing Preview */}
             <div className={`p-6 border mb-8 ${
-              darkMode ? 'bg-gray-900/50 border-gray-800' : 'bg-gray-50 border-gray-150'
-            }`} style={{ borderRadius: '2px' }}>
+              darkMode ? 'bg-gray-950/50 border-gray-800' : 'bg-gray-50 border-gray-100'
+            }`} style={{ borderRadius: '12px' }}>
               <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
-                darkMode ? 'text-emerald-400' : 'text-emerald-700'
+                darkMode ? 'text-red-400' : 'text-red-700'
               }`}>
                 <Zap className="w-4 h-4 mr-2" />
                 Pricing Preview
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className={`p-4 border text-center ${
-                  darkMode ? 'bg-gray-800/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
-                }`} style={{ borderRadius: '2px' }}>
-                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-755">1 GB Extra</div>
+                  darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
+                }`} style={{ borderRadius: '12px' }}>
+                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-800">1 GB Extra</div>
                   <div className="text-sm">Monthly: <span className="font-bold">${storagePricing.price_per_gb_monthly}</span></div>
                   <div className="text-sm">Yearly: <span className="font-bold">${storagePricing.price_per_gb_yearly}</span></div>
                 </div>
                 <div className={`p-4 border text-center ${
-                  darkMode ? 'bg-gray-800/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
-                }`} style={{ borderRadius: '2px' }}>
-                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-755">5 GB Extra</div>
+                  darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
+                }`} style={{ borderRadius: '12px' }}>
+                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-800">5 GB Extra</div>
                   <div className="text-sm">Monthly: <span className="font-bold">${(storagePricing.price_per_gb_monthly * 5).toFixed(2)}</span></div>
                   <div className="text-sm">Yearly: <span className="font-bold">${(storagePricing.price_per_gb_yearly * 5).toFixed(2)}</span></div>
                 </div>
                 <div className={`p-4 border text-center ${
-                  darkMode ? 'bg-gray-800/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
-                }`} style={{ borderRadius: '2px' }}>
-                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-755">10 GB Extra</div>
+                  darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
+                }`} style={{ borderRadius: '12px' }}>
+                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-800">10 GB Extra</div>
                   <div className="text-sm">Monthly: <span className="font-bold">${(storagePricing.price_per_gb_monthly * 10).toFixed(2)}</span></div>
                   <div className="text-sm">Yearly: <span className="font-bold">${(storagePricing.price_per_gb_yearly * 10).toFixed(2)}</span></div>
                 </div>
@@ -1156,10 +1156,10 @@ export default function AdminPlansPage() {
               disabled={isSubmitting}
               className={`flex items-center space-x-2 px-8 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
                 darkMode 
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
-                  : 'bg-emerald-50 hover:bg-emerald-600 text-white'
+                  ? 'bg-red-600 hover:bg-black text-white' 
+                  : 'bg-red-50 hover:bg-black text-white'
               }`}
-              style={{ borderRadius: '2px' }}
+              style={{ borderRadius: '12px' }}
             >
               {isSubmitting ? (
                 <>

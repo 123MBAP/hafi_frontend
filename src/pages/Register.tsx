@@ -1,1296 +1,709 @@
+// Question-based, mobile-first sign-up.
+//
+// 1. "How would you like to use HafiConnect?" (multiple choice)
+// 2. "Let's get to know you" (name + phone, or continue with Google)
+// 3. "Verify your email" (real code from the backend)
+// 4+. Only the questions for the chosen activities
+// then password, review, and one request that creates everything.
+//
+// Signed-in users get the same flow without the identity steps, to add activities to their
+// account. Answers are kept (without passwords or codes) so the user can leave and come back.
+import { API_BASE } from '@/api/apiClient';
+import { useAuth } from '@/context/AuthContext';
 import { useDarkMode } from '@/context/DarkMode';
 import { CredentialResponse, GoogleLogin } from '@react-oauth/google';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Building,
-  Lock,
-  Mail,
-  MapPin,
-  Navigation,
-  ShoppingCart,
-  Target,
-  User,
-  Users,
-  Eye,
-  EyeOff
-} from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { getNavigationPath } from '../utils/navigationUtils';
+import { ArrowLeft, ArrowRight, Briefcase, Building2, CheckCircle2, Clock, Handshake, Pencil, ShoppingBag, Store } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cachedFetch } from '../utils/cachedFetch';
-import VerifyEmailForm from './VerifyEmailForm';
-import { API_BASE } from '../api/apiClient';
+import { getNavigationPath } from '../utils/navigationUtils';
+import EmailVerification from './onboarding/EmailVerification';
+import {
+  PASSWORD_RULES,
+  type SellerCategory,
+  PROVIDER_TYPE_OPTIONS,
+  buildSteps,
+  clearDraft,
+  clearTicket,
+  emptyDraft,
+  labelOf,
+  loadDraft,
+  loadTicket,
+  saveDraft,
+  saveTicket,
+  stepForField,
+  toPayload,
+  validateStep,
+  type Capability,
+  type Draft,
+  type Errors,
+  type Mode,
+  type StepId,
+} from './onboarding/onboardingModel';
+import { ChoiceCard, FieldError, Notice, PasswordField, PrimaryButton, Progress, SecondaryButton, StepHeading, TextField, useTone } from './onboarding/OnboardingUI';
+import { SellerStep, ServicesStep, type ServiceItem } from './onboarding/RoleSteps';
 
-type Service = {
-  id: string;
-  title: string;
-};
+const ACTIVITY_OPTIONS: { value: Capability; title: string; description: string; icon: ReactNode }[] = [
+  { value: 'customer', title: 'Find Products and Services', description: 'Discover products, find trusted service providers, and connect with businesses.', icon: <ShoppingBag className="w-5 h-5" /> },
+  { value: 'seller', title: 'Sell My Products', description: 'Showcase your products and reach potential customers.', icon: <Store className="w-5 h-5" /> },
+  { value: 'service_provider', title: 'Offer My Services', description: 'Showcase your skills and services and connect with customers.', icon: <Briefcase className="w-5 h-5" /> },
+  { value: 'property_publisher', title: 'Publish Real Estate Properties', description: 'Promote properties, land, and real estate opportunities.', icon: <Building2 className="w-5 h-5" /> },
+  { value: 'agent', title: 'Become a HafiConnect Agent', description: 'Help people discover products, services, properties, and business opportunities.', icon: <Handshake className="w-5 h-5" /> },
+];
+const activityTitle = (c: string) => ACTIVITY_OPTIONS.find((a) => a.value === c)?.title ?? c;
+
+type CapabilityRecord = { capability: Capability; status: string; verification_status: string; details: Record<string, any> };
+type Completed = { roles: string[]; capabilities: CapabilityRecord[] };
 
 export default function RegisterPage() {
-  const [step, setStep] = useState<'register' | 'verify' | 'google-role-select'>('register');
-  const [userEmail, setUserEmail] = useState('');
-  const [services, setServices] = useState<Service[]>([]);
-  const [loadingServices, setLoadingServices] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({
-    name: '',
-    businessName: '',
-    role: '',
-    service: '',
-    shopping_type_id: '',
-    email: '',
-    password: '',
-    location: '',
-    locationOption: 'skip',
-  });
-  const [error, setError] = useState('');
-  const [googleUserData, setGoogleUserData] = useState<any>(null);
-  const [showPassword, setShowPassword] = useState(false);
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [agreeToTerms, setAgreeToTerms] = useState(false);
-
   const { darkMode } = useDarkMode();
+  const t = useTone();
   const navigate = useNavigate();
   const routerLocation = useLocation();
+  const { isLoggedIn, token: authToken, user: authUser, login } = useAuth();
+
+  // ---- mode -----------------------------------------------------------------
+  const [mode, setMode] = useState<Mode>(() => (isLoggedIn ? 'add' : 'email'));
+  const [googleSession, setGoogleSession] = useState<{ token: string; email: string } | null>(null);
+  const [owned, setOwned] = useState<CapabilityRecord[] | null>(null);
+  const [ownedError, setOwnedError] = useState('');
+
+  // ---- answers ----------------------------------------------------------------
+  const restored = useMemo(() => (isLoggedIn ? null : loadDraft()), [isLoggedIn]);
+  const [draft, setDraft] = useState<Draft>(() => {
+    const base = restored?.draft ?? emptyDraft();
+    // /register?as=agent (the old agent sign-up links) starts with that activity chosen.
+    const preset = new URLSearchParams(routerLocation.search).get('as');
+    if (!isLoggedIn && preset && ACTIVITY_OPTIONS.some((a) => a.value === preset) && !base.capabilities.includes(preset as Capability)) {
+      return { ...base, capabilities: [...base.capabilities, preset as Capability] };
+    }
+    return base;
+  });
+  const [stepId, setStepId] = useState<StepId>(() => restored?.step ?? 'activities');
+  const [resumed, setResumed] = useState(Boolean(restored && restored.step !== 'activities'));
+  const [ticket, setTicket] = useState<string | null>(() => (restored ? loadTicket(restored.draft.email) : null));
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [googleError, setGoogleError] = useState('');
+  const [completed, setCompleted] = useState<Completed | null>(null);
+
+  // ---- reference data -------------------------------------------------------
+  const [services, setServices] = useState<ServiceItem[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [sellerCategories, setSellerCategories] = useState<SellerCategory[]>([]);
+  const [sellerCategoriesLoading, setSellerCategoriesLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchServices() {
-      try {
-        const data = await cachedFetch<Service[] | { services: Service[] }>(`${API_BASE}/api/services`);
-        const list = Array.isArray(data) ? data : ((data as any).services || []);
-        setServices(list);
-      } catch {
-        setServices([]);
-      } finally {
-        setLoadingServices(false);
-      }
-    }
-    fetchServices();
-  }, []);
-
-  const [shoppingTypes, setShoppingTypes] = useState<{ id: number; name: string; key?: string }[]>([]);
-  const [shopPlan, setShopPlan] = useState<any>(null);
-  const [loadingShoppingTypes, setLoadingShoppingTypes] = useState(true);
-
-  useEffect(() => {
-    async function fetchShoppingTypes() {
-      try {
-        const res = await fetch(`${API_BASE}/api/shopping-types`);
-        const data = await res.json();
-        const list = Array.isArray(data) ? data : (data.shopping_types || []);
-        setShoppingTypes(list);
-        setShopPlan(data.shop_plan || null);
-      } catch (err) {
-        console.error('Failed to fetch shopping types:', err);
-      } finally {
-        setLoadingShoppingTypes(false);
-      }
-    }
-    fetchShoppingTypes();
-  }, []);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
-  const handleLocationOptionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm({ ...form, locationOption: e.target.value });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-
-    if (!agreeToTerms) {
-      setError('Please agree to the Terms & Conditions and Privacy Policy to continue.');
-      setLoading(false);
-      return;
-    }
-
-    if (!form.role) {
-      setError('Please select how you want to use HafiConnect.');
-      setLoading(false);
-      return;
-    }
-
-    if (form.role === 'seller' && !form.shopping_type_id) {
-      setError('Please select a shop type to continue.');
-      setLoading(false);
-      return;
-    }
-
-    if (form.role === 'service_provider' && !form.service) {
-      setError('Please select a service to continue.');
-      setLoading(false);
-      return;
-    }
-
-    if (form.password !== confirmPassword) {
-      setError("Passwords do not match.");
-      setLoading(false);
-      return;
-    }
-
-    let location = null;
-    const isPremiumSeller = form.role === 'seller' && selectedShopType && selectedShopType.key !== 'other';
-    const requiresLocation = form.role === 'service_provider' || isPremiumSeller;
-
-    if (requiresLocation && form.locationOption === 'auto') {
-      try {
-        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject)
+    // Seller product categories are managed by admins.
+    fetch(`${API_BASE}/api/seller-product-categories`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => {
+        const list: SellerCategory[] = Array.isArray(data?.categories) ? data.categories : [];
+        setSellerCategories(list);
+        // Drop choices from a saved draft that are no longer offered.
+        const keys = new Set(list.map((c) => c.key));
+        setDraft((d) =>
+          d.seller.productCategories.every((k) => keys.has(k))
+            ? d
+            : { ...d, seller: { ...d.seller, productCategories: d.seller.productCategories.filter((k) => keys.has(k)) } }
         );
-        location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      } catch {
-        setError("Failed to get your location automatically.");
-        setLoading(false);
-        return;
-      }
-    } else if (requiresLocation && form.locationOption === 'manual') {
-      const [lat, lng] = form.location.split(',').map(s => s.trim());
-      location = { lat: parseFloat(lat), lng: parseFloat(lng) };
-    }
+      })
+      .catch(() => setSellerCategories([]))
+      .finally(() => setSellerCategoriesLoading(false));
+    cachedFetch<any>(`${API_BASE}/api/services`)
+      .then((data) => {
+        const list: any[] = Array.isArray(data) ? data : data?.services || [];
+        setServices(
+          list
+            .filter((s) => s && s.is_active !== false && String(s.custom_type || '').toLowerCase() !== 'real_estate')
+            .map((s) => ({ id: String(s.id), title: String(s.title || '').trim() || 'Untitled service' }))
+            .sort((a, b) => a.title.localeCompare(b.title))
+        );
+      })
+      .catch(() => setServices([]))
+      .finally(() => setServicesLoading(false));
+  }, []);
 
-    try {
-      const payload: any = {
-        name: form.name,
-        email: form.email,
-        password: form.password,
-        role: form.role,
-      };
+  // Signed-in users: which activities does the account already have?
+  useEffect(() => {
+    if (mode !== 'add' || !authToken) return;
+    fetch(`${API_BASE}/api/onboarding/me`, { headers: { Authorization: `Bearer ${authToken}` } })
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || 'Could not load your account.');
+        setOwned(data.capabilities || []);
+      })
+      .catch((e) => setOwnedError(e.message || 'Could not load your account.'));
+  }, [mode, authToken]);
 
-      if (form.role === 'service_provider' || form.role === 'seller') {
-        payload.business_name = form.businessName;
-      }
+  // ---- steps ------------------------------------------------------------------
+  const steps = useMemo(() => buildSteps(mode, draft.capabilities), [mode, draft.capabilities]);
+  const stepIndex = Math.max(0, steps.indexOf(stepId));
+  const currentStep = steps[stepIndex];
+  const emailVerified = mode !== 'email' || Boolean(ticket);
 
-      if (form.role === 'service_provider') {
-        payload.service_id = form.service;
-        payload.location = location;
-      } else if (form.role === 'seller') {
-        payload.shopping_type_id = form.shopping_type_id ? parseInt(form.shopping_type_id) : null;
-        if (isPremiumSeller) {
-          payload.location = location;
-        }
-      }
+  useEffect(() => {
+    if (mode !== 'add' && !completed) saveDraft(draft, currentStep);
+  }, [draft, currentStep, mode, completed]);
 
-      const res = await fetch(`${API_BASE}/api/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+  // Move focus to the new question for keyboard and screen-reader users.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const heading = cardRef.current?.querySelector<HTMLElement>('[data-step-heading]');
+    heading?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [currentStep, completed]);
 
-      const data = await res.json();
-      if (res.ok) {
-        setUserEmail(form.email);
-        setStep('verify');
-      } else {
-        setError(data.error || 'Registration failed.');
-      }
-    } catch {
-      setError('Server error.');
-    }
-    setLoading(false);
+  const update = useCallback(<K extends keyof Draft>(key: K, value: Draft[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    setErrors((e) => {
+      const prefix = key === 'serviceProvider' || key === 'seller' ? `${String(key)}.` : String(key);
+      return Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith(prefix)));
+    });
+  }, []);
+
+  const goTo = (s: StepId) => {
+    setErrors({});
+    setSubmitError('');
+    setStepId(s);
   };
 
-  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
-    setLoading(true);
-    setError('');
+  const next = () => {
+    const found = validateStep(currentStep, draft, { emailVerified, password, confirmPassword });
+    if (Object.keys(found).length) {
+      setErrors(found);
+      return;
+    }
+    setResumed(false);
+    goTo(steps[Math.min(stepIndex + 1, steps.length - 1)]);
+  };
+  const back = () => goTo(steps[Math.max(stepIndex - 1, 0)]);
 
+  // ---- Google -----------------------------------------------------------------
+  const handleGoogle = async (cred: CredentialResponse) => {
+    setGoogleError('');
     try {
       const res = await fetch(`${API_BASE}/api/auth/google`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credential: credentialResponse.credential }),
+        body: JSON.stringify({ credential: cred.credential }),
       });
-
       const data = await res.json();
-
-      if (res.ok) {
-        if (data.isExistingUser) {
-          localStorage.setItem('token', data.token);
-          localStorage.setItem('user', JSON.stringify(data.user));
-
-          // Check for return path
-          const returnPath = (routerLocation.state as any)?.from;
-          const path = returnPath || getNavigationPath(data.user?.roles || []);
-          navigate(path);
-        } else {
-          setGoogleUserData(data.user);
-          setForm(prev => ({
-            ...prev,
-            role: '',
-            service: '',
-            location: '',
-            locationOption: 'skip'
-          }));
-          setStep('google-role-select');
-        }
-      } else {
-        setError(data.error || 'Google sign-in failed');
-      }
-    } catch (err) {
-      setError('Failed to connect to server');
-    }
-
-    setLoading(false);
-  };
-
-  const handleGoogleError = () => {
-    setError('Google sign-in was cancelled or failed');
-  };
-
-  const handleGoogleRoleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-
-    if (!agreeToTerms) {
-      setError('Please agree to the Terms & Conditions and Privacy Policy to complete registration.');
-      setLoading(false);
-      return;
-    }
-
-    if (!form.role) {
-      setError('Please select how you want to use HafiConnect.');
-      setLoading(false);
-      return;
-    }
-
-    if (form.role === 'seller' && !form.shopping_type_id) {
-      setError('Please select a shop type to continue.');
-      setLoading(false);
-      return;
-    }
-
-    if (form.role === 'service_provider' && !form.service) {
-      setError('Please select a service to continue.');
-      setLoading(false);
-      return;
-    }
-
-    let location = null;
-    const isPremiumSeller = form.role === 'seller' && selectedShopType && selectedShopType.key !== 'other';
-    const requiresLocation = form.role === 'service_provider' || isPremiumSeller;
-
-    if (requiresLocation && form.locationOption === 'auto') {
-      try {
-        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject)
-        );
-        location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      } catch {
-        setError("Failed to get your location automatically.");
-        setLoading(false);
+      if (!res.ok) throw new Error(data.error || 'Google sign-in failed.');
+      if (data.isExistingUser) {
+        login(data.user, data.token, data.refreshToken || data.token);
+        clearDraft();
+        navigate((routerLocation.state as any)?.from || getNavigationPath(data.user?.roles || []));
         return;
       }
-    } else if (requiresLocation && form.locationOption === 'manual') {
-      const [lat, lng] = form.location.split(',').map(s => s.trim());
-      location = { lat: parseFloat(lat), lng: parseFloat(lng) };
+      if (!data.onboardingToken) throw new Error('Google sign-in could not be completed. Please use email instead.');
+      setGoogleSession({ token: data.onboardingToken, email: data.user?.email || '' });
+      setMode('google');
+      setDraft((d) => ({ ...d, name: d.name || data.user?.name || '', email: data.user?.email || d.email }));
+    } catch (e: any) {
+      setGoogleError(e.message || 'Google sign-in failed.');
     }
-
-    try {
-      const payload: any = {
-        userId: googleUserData.id,
-        role: form.role,
-      };
-
-      if (form.role === 'service_provider' || form.role === 'seller') {
-        payload.business_name = form.businessName;
-      }
-
-      if (form.role === 'service_provider') {
-        payload.service_id = form.service;
-        payload.location = location;
-      } else if (form.role === 'seller') {
-        payload.shopping_type_id = form.shopping_type_id ? parseInt(form.shopping_type_id) : null;
-        if (isPremiumSeller) {
-          payload.location = location;
-        }
-      }
-
-      const res = await fetch(`${API_BASE}/api/auth/google/complete-registration`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
-
-        // Check for return path
-        const returnPath = (routerLocation.state as any)?.from;
-        const path = returnPath || getNavigationPath(data.user?.roles || []);
-        navigate(path);
-      } else {
-        setError(data.error || 'Failed to complete registration');
-      }
-    } catch {
-      setError('Server error');
-    }
-
-    setLoading(false);
   };
 
-  const selectedShopType = shoppingTypes.find(st => String(st.id) === String(form.shopping_type_id));
-  const isPremiumSeller = form.role === 'seller' && selectedShopType && selectedShopType.key !== 'other';
-  const showLocationFields = form.role === 'service_provider' || isPremiumSeller;
-  const isRoleDetailsComplete =
-    Boolean(form.role) &&
-    (form.role !== 'seller' || Boolean(form.shopping_type_id)) &&
-    (form.role !== 'service_provider' || Boolean(form.service));
+  // ---- submit -------------------------------------------------------------------
+  const submit = async () => {
+    if (mode !== 'add' && !draft.acceptTerms) {
+      setErrors({ acceptTerms: 'Please accept the Terms & Conditions and Privacy Policy.' });
+      return;
+    }
+    // Re-check every step before sending.
+    for (const s of steps) {
+      const found = validateStep(s, draft, { emailVerified, password, confirmPassword });
+      if (Object.keys(found).length) {
+        setErrors(found);
+        setStepId(s);
+        return;
+      }
+    }
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      const payload: any = toPayload(draft);
+      let url = `${API_BASE}/api/onboarding/register`;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (mode === 'email') Object.assign(payload, { email: draft.email.trim().toLowerCase(), password, confirmPassword, verificationToken: ticket });
+      if (mode === 'google') payload.onboardingToken = googleSession?.token;
+      if (mode === 'add') {
+        url = `${API_BASE}/api/onboarding/capabilities`;
+        headers.Authorization = `Bearer ${authToken}`;
+      }
+      const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.code === 'EMAIL_NOT_VERIFIED') {
+          clearTicket();
+          setTicket(null);
+        }
+        if (data.fields && Object.keys(data.fields).length) {
+          setErrors(data.fields);
+          const target = stepForField(Object.keys(data.fields)[0]);
+          if (steps.includes(target) && target !== currentStep) setStepId(target);
+        }
+        if (data.code === 'ONBOARDING_TOKEN_INVALID') {
+          setGoogleSession(null);
+          setMode('email');
+        }
+        setSubmitError(data.error || 'We could not finish creating your account. Please try again.');
+        return;
+      }
+      login(data.user, data.token, data.refreshToken);
+      clearDraft();
+      setPassword('');
+      setConfirmPassword('');
+      setCompleted({ roles: data.user?.roles || [], capabilities: data.capabilities || [] });
+    } catch {
+      setSubmitError('We could not reach HafiConnect. Check your connection and try again. Your answers are saved.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // ---- render -------------------------------------------------------------------
+  const ownedSet = new Set((owned || []).map((c) => c.capability));
+  const isLast = currentStep === 'review';
+
+  let body: ReactNode = null;
+  if (completed) {
+    body = <Completion completed={completed} mode={mode} onContinue={() => navigate((routerLocation.state as any)?.from || getNavigationPath(completed.roles))} />;
+  } else if (currentStep === 'activities') {
+    body = (
+      <div>
+        <StepHeading
+          title={mode === 'add' ? `Add to your account${authUser?.name ? `, ${authUser.name.split(' ')[0]}` : ''}` : 'Welcome to HafiConnect'}
+          subtitle={mode === 'add' ? 'What else would you like to do on HafiConnect?' : 'How would you like to use HafiConnect?'}
+          description="Choose what you want to do. You can select more than one option and change your choices later."
+        />
+        {mode === 'add' && ownedError && (
+          <div className="mb-4">
+            <Notice tone="error">{ownedError}</Notice>
+          </div>
+        )}
+        <div role="group" aria-label="Ways to use HafiConnect" className="grid gap-3">
+          {ACTIVITY_OPTIONS.map((a) => {
+            const already = ownedSet.has(a.value);
+            const status = owned?.find((c) => c.capability === a.value)?.status;
+            return (
+              <ChoiceCard
+                key={a.value}
+                multi
+                icon={a.icon}
+                title={a.title}
+                description={a.description}
+                disabled={already}
+                badge={already ? (status === 'pending_review' ? 'Under review' : 'Active') : undefined}
+                selected={already || draft.capabilities.includes(a.value)}
+                onToggle={() =>
+                  update(
+                    'capabilities',
+                    draft.capabilities.includes(a.value) ? draft.capabilities.filter((c) => c !== a.value) : [...draft.capabilities, a.value]
+                  )
+                }
+              />
+            );
+          })}
+        </div>
+        {errors.capabilities && <FieldError>{errors.capabilities}</FieldError>}
+      </div>
+    );
+  } else if (currentStep === 'about') {
+    body = (
+      <div>
+        <StepHeading title="Let's get to know you" description="Provide your details to set up your HafiConnect profile." />
+        {mode === 'google' && googleSession ? (
+          <div className="mb-5">
+            <Notice tone="success">
+              Signed in with Google as <strong>{googleSession.email}</strong>. Your email is already verified.
+            </Notice>
+          </div>
+        ) : (
+          <div className="mb-5">
+            <div className="flex justify-center">
+              <GoogleLogin
+                onSuccess={handleGoogle}
+                onError={() => setGoogleError('Google sign-in was cancelled or failed.')}
+                theme={darkMode ? 'filled_black' : 'outline'}
+                size="large"
+                text="continue_with"
+                shape="rectangular"
+                logo_alignment="center"
+              />
+            </div>
+            {googleError && <FieldError>{googleError}</FieldError>}
+            <div className="relative flex items-center pt-4">
+              <div className={`flex-grow border-t ${t.divider}`} />
+              <span className={`mx-3 text-[11px] font-bold uppercase tracking-widest ${t.subtle}`}>or use your email</span>
+              <div className={`flex-grow border-t ${t.divider}`} />
+            </div>
+          </div>
+        )}
+        <TextField
+          label="What is your full name?"
+          placeholder="Enter your full name"
+          autoComplete="name"
+          value={draft.name}
+          onChange={(e) => update('name', e.target.value)}
+          error={errors.name}
+          maxLength={100}
+        />
+        <TextField
+          label="What phone number can we use to reach you?"
+          hint="A Rwandan mobile number."
+          prefix="+250"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          placeholder="78 812 3456"
+          value={draft.phone}
+          onChange={(e) => update('phone', e.target.value)}
+          error={errors.phone}
+          maxLength={16}
+        />
+      </div>
+    );
+  } else if (currentStep === 'email') {
+    body = (
+      <div>
+        <StepHeading title="Verify your email" description="We'll send a code to confirm this address belongs to you." />
+        <EmailVerification
+          email={draft.email}
+          onEmailChange={(v) => {
+            update('email', v);
+            if (ticket) {
+              clearTicket();
+              setTicket(null);
+            }
+          }}
+          verified={Boolean(ticket)}
+          onVerified={(tk, ttl) => {
+            saveTicket(draft.email, tk, ttl);
+            setTicket(tk);
+            setErrors({});
+          }}
+          fieldError={errors.email}
+        />
+      </div>
+    );
+  } else if (currentStep === 'seller') {
+    body = <SellerStep value={draft.seller} onChange={(v) => update('seller', v)} errors={errors} categories={sellerCategories} categoriesLoading={sellerCategoriesLoading} />;
+  } else if (currentStep === 'services') {
+    body = <ServicesStep value={draft.serviceProvider} onChange={(v) => update('serviceProvider', v)} errors={errors} services={services} servicesLoading={servicesLoading} ownerName={draft.name || authUser?.name || ''} />;
+  } else if (currentStep === 'security') {
+    body = (
+      <div>
+        <StepHeading title="Create a password" description="You'll use it with your email to sign in." />
+        <PasswordField
+          label="Create a password"
+          value={password}
+          onChange={(v) => {
+            setPassword(v);
+            setErrors({});
+          }}
+          error={errors.password}
+          autoComplete="new-password"
+        />
+        <ul className="-mt-3 mb-5 grid gap-1 sm:grid-cols-2" aria-label="Password requirements">
+          {PASSWORD_RULES.map((r) => {
+            const ok = r.test(password);
+            return (
+              <li key={r.label} className={`flex items-center gap-1.5 text-xs ${ok ? 'text-green-600' : t.muted}`}>
+                <CheckCircle2 className={`w-3.5 h-3.5 ${ok ? '' : 'opacity-40'}`} aria-hidden />
+                <span>
+                  {r.label}
+                  <span className="sr-only">{ok ? ' (done)' : ' (missing)'}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <PasswordField
+          label="Confirm your password"
+          value={confirmPassword}
+          onChange={(v) => {
+            setConfirmPassword(v);
+            setErrors({});
+          }}
+          error={errors.confirmPassword}
+          autoComplete="new-password"
+        />
+      </div>
+    );
+  } else if (currentStep === 'review') {
+    body = (
+      <Review
+        draft={draft}
+        mode={mode}
+        email={mode === 'google' ? googleSession?.email || '' : draft.email}
+        services={services}
+        sellerCategories={sellerCategories}
+        onEdit={goTo}
+        steps={steps}
+        errors={errors}
+        onAcceptTerms={(v) => update('acceptTerms', v)}
+      />
+    );
+  }
 
   return (
-    <div className={`min-h-screen pt-8 pb-16 px-4 transition-colors duration-200 ${darkMode ? 'bg-gray-950 text-white' : 'bg-[#F5F5F5] text-[#151515]'}`}>
-      <div className="w-full max-w-2xl mx-auto">
-        {/* Back Button */}
-        {step === 'verify' && (
-          <button
-            onClick={() => setStep('register')}
-            className={`mb-4 inline-flex items-center text-xs font-bold uppercase tracking-wider transition-colors ${
-              darkMode ? 'text-gray-400 hover:text-[#E5252A]' : 'text-gray-600 hover:text-[#E5252A]'
-            }`}
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Registration
-          </button>
-        )}
+    <div className={`min-h-screen pt-6 sm:pt-10 pb-16 px-4 transition-colors duration-200 ${darkMode ? 'bg-gray-950 text-white' : 'bg-[#F5F5F5] text-[#151515]'}`}>
+      <div className="w-full max-w-xl mx-auto">
+        <div ref={cardRef} className={`p-5 sm:p-8 rounded-2xl border shadow-xs ${t.card}`}>
+          {!completed && <Progress current={stepIndex + 1} total={steps.length} />}
 
-        {/* Main Card */}
-        <div
-          className={`p-6 sm:p-8 rounded-2xl border transition-all duration-200 ${
-            darkMode ? 'bg-gray-900 border-gray-800 shadow-xs' : 'bg-white border-[#E5E5E5] shadow-xs'
-          }`}
-        >
-          {step === 'register' ? (
+          {resumed && !completed && (
+            <div className="mb-4">
+              <Notice>
+                Welcome back. We kept your answers so you can continue where you left off.{' '}
+                <button
+                  type="button"
+                  className="font-bold underline"
+                  onClick={() => {
+                    clearDraft();
+                    setDraft(emptyDraft());
+                    setTicket(null);
+                    setResumed(false);
+                    goTo('activities');
+                  }}
+                >
+                  Start over
+                </button>
+              </Notice>
+            </div>
+          )}
+
+          <div key={completed ? 'done' : currentStep} className="motion-safe:animate-step-in">
+            {body}
+          </div>
+
+          {!completed && (
             <>
-              {/* Header */}
-              <div className="mb-6">
-                <div className="inline-block px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#E5252A] text-white rounded-full mb-2.5 shadow-xs">
-                  Get Started
-                </div>
-                <h1 className={`text-2xl sm:text-3xl font-extrabold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-[#151515]'}`}>
-                  Create Your Account<span className="text-[#E5252A]">.</span>
-                </h1>
-                <p className={`text-xs font-semibold uppercase tracking-wider mt-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                  Join HafiConnect to provide services, sell products, or browse Rwanda's markets
-                </p>
-              </div>
-
-              {/* Error Message */}
-              {error && (
-                <div className="flex items-start gap-3 p-3.5 rounded-xl border border-red-500/20 bg-red-500/10 text-[#E5252A] mb-6">
-                  <AlertCircle className="w-5 h-5 text-[#E5252A] flex-shrink-0 mt-0.5" />
-                  <span className="text-xs font-semibold">{error}</span>
+              {submitError && (
+                <div className="mt-4">
+                  <Notice tone="error">{submitError}</Notice>
                 </div>
               )}
-
-              {/* Registration Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Google Sign-In Button */}
-                <div className="flex justify-center">
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={handleGoogleError}
-                    useOneTap={false}
-                    theme={darkMode ? 'filled_black' : 'outline'}
-                    size="large"
-                    text="continue_with"
-                    shape="rectangular"
-                    logo_alignment="center"
-                  />
-                </div>
-
-                {/* Divider */}
-                <div className="relative flex items-center py-2">
-                  <div className={`flex-grow border-t ${darkMode ? 'border-gray-800' : 'border-[#E5E5E5]'}`}></div>
-                  <span className={`flex-shrink mx-4 text-[10px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
-                    OR
-                  </span>
-                  <div className={`flex-grow border-t ${darkMode ? 'border-gray-800' : 'border-[#E5E5E5]'}`}></div>
-                </div>
-
-                {/* Name Field */}
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    Full Name
-                  </label>
-                  <div className="relative">
-                    <User className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                    <input
-                      name="name"
-                      placeholder="ENTER YOUR FULL NAME..."
-                      value={form.name}
-                      onChange={handleChange}
-                      required
-                      className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all ${
-                        darkMode
-                          ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                      } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                    />
-                  </div>
-                </div>
-
-                {/* Role Selection */}
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    Choose how you want to use HafiConnect
-                  </label>
-                  <div className="space-y-3">
-                    {[
-                      { value: 'service_provider', label: 'Service provider and selling related products', icon: Building },
-                      { value: 'seller', label: 'Selling products and goods', icon: ShoppingCart },
-                      { value: 'customer', label: 'Buying products and find services', icon: Users },
-                    ].map((role) => {
-                      const isSelected = form.role === role.value;
-                      return (
-                        <div
-                          key={role.value}
-                          className={`flex flex-col rounded-xl border cursor-pointer transition-all duration-200 ${
-                            isSelected
-                              ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20 shadow-xs'
-                              : darkMode
-                              ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/40'
-                              : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/40'
-                          }`}
-                          onClick={() => setForm({ ...form, role: role.value })}
-                        >
-                          <div className="flex items-center gap-4 p-4">
-                            {/* Check selection indicator */}
-                            <div className={`w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 transition-colors duration-200 ${
-                              isSelected
-                                ? 'border-[#E5252A] bg-[#E5252A]'
-                                : darkMode ? 'border-gray-600 bg-transparent' : 'border-gray-300 bg-transparent'
-                            }`}>
-                              {isSelected && (
-                                <div className="w-2 h-2 rounded-full bg-white" />
-                              )}
-                            </div>
-
-                            {/* Icon */}
-                            <role.icon className={`w-5 h-5 flex-shrink-0 ${
-                              isSelected
-                                ? 'text-[#E5252A]'
-                                : darkMode ? 'text-gray-400' : 'text-gray-500'
-                            }`} />
-
-                            {/* Label */}
-                            <span className={`text-xs font-bold uppercase tracking-wider ${
-                              isSelected
-                                ? 'text-[#E5252A]'
-                                : darkMode ? 'text-white' : 'text-[#151515]'
-                            }`}>
-                              {role.label}
-                            </span>
-                          </div>
-
-                          {/* Nested dropdown for Service Provider */}
-                          {role.value === 'service_provider' && isSelected && (
-                            <div className="px-4 pb-4 pt-1" onClick={(e) => e.stopPropagation()}>
-                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                Select service to provide
-                              </label>
-                              {loadingServices ? (
-                                <div className="animate-spin rounded-full h-4 w-4 border-2 border-[#E5252A] border-t-transparent"></div>
-                              ) : (
-                                <select
-                                  name="service"
-                                  value={form.service}
-                                  onChange={handleChange}
-                                  required
-                                  className={`w-full p-2.5 rounded-xl border text-xs transition-colors ${
-                                    darkMode
-                                      ? 'bg-gray-800 border-gray-700 text-white focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]'
-                                      : 'bg-white border-[#E5E5E5] text-[#151515] focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]'
-                                  }`}
-                                >
-                                  <option value="">-- Select a service --</option>
-                                  {services.map(service => (
-                                    <option key={service.id} value={service.id}>
-                                      {service.title}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Shop type selection for Seller */}
-                          {role.value === 'seller' && isSelected && (
-                            <div className="px-4 pb-4 pt-1" onClick={(e) => e.stopPropagation()}>
-                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                Select Shop Type
-                              </label>
-                              {loadingShoppingTypes ? (
-                                <div className="animate-spin rounded-full h-4 w-4 border-2 border-[#E5252A] border-t-transparent"></div>
-                              ) : (
-                                <div className="space-y-2" role="radiogroup" aria-label="Shop type">
-                                  {[...shoppingTypes]
-                                    .sort((a, b) => {
-                                      const aIsOther = a.name.toLowerCase().includes('other');
-                                      const bIsOther = b.name.toLowerCase().includes('other');
-                                      if (aIsOther && !bIsOther) return -1;
-                                      if (!aIsOther && bIsOther) return 1;
-                                      return 0;
-                                    })
-                                    .map(st => {
-                                      const isShopTypeSelected = String(st.id) === String(form.shopping_type_id);
-                                      return (
-                                        <label
-                                          key={st.id}
-                                          className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                                            isShopTypeSelected
-                                              ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                                              : darkMode
-                                              ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                                              : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                                          }`}
-                                        >
-                                          <input
-                                            type="radio"
-                                            name="shopping_type_id"
-                                            value={st.id}
-                                            checked={isShopTypeSelected}
-                                            onChange={handleChange}
-                                            className="accent-[#E5252A]"
-                                          />
-                                          <span className={`text-xs font-bold uppercase tracking-wider ${
-                                            isShopTypeSelected
-                                              ? 'text-[#E5252A]'
-                                              : darkMode ? 'text-white' : 'text-[#151515]'
-                                          }`}>
-                                            {st.name}
-                                          </span>
-                                        </label>
-                                      );
-                                    })}
-                                </div>
-                              )}
-                              
-                              {/* Selected Premium Shop Type Details */}
-                              {selectedShopType && selectedShopType.key !== 'other' && (
-                                <div className="mt-3 p-3.5 rounded-xl border border-red-500/20 bg-red-500/5 dark:bg-red-950/20 space-y-1.5">
-                                  <div className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-[#E5252A]">
-                                   Premium Seller Shop
-                                  </div>
-                                  <p className={`text-[11px] leading-relaxed ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                    The selected shop type is a Premium Seller Shop that provides outstanding VIP features. 
-                                    All of your products will be displayed in the shops workspace, and you can easily change your options later.
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Business Name Field */}
-                {(form.role === 'service_provider' || form.role === 'seller') && (
-                  <div>
-                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                      Business Name {form.role === 'seller' && selectedShopType?.key === 'other' ? '(Optional)' : ''}
-                    </label>
-                    <div className="relative">
-                      <Building className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                      <input
-                        name="businessName"
-                        placeholder="ENTER YOUR BUSINESS NAME..."
-                        value={form.businessName}
-                        onChange={handleChange}
-                        required={!(form.role === 'seller' && selectedShopType?.key === 'other')}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all ${
-                          darkMode
-                            ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                            : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                        } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                      />
-                    </div>
-                  </div>
+              <div className={`mt-6 pt-5 border-t flex items-center gap-3 ${t.divider} ${stepIndex === 0 ? 'justify-end' : 'justify-between'}`}>
+                {stepIndex > 0 && (
+                  <SecondaryButton onClick={back} disabled={submitting}>
+                    <ArrowLeft className="w-4 h-4" aria-hidden /> Back
+                  </SecondaryButton>
                 )}
-
-                {/* Email Field */}
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <Mail className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                    <input
-                      name="email"
-                      placeholder="YOU@EXAMPLE.COM"
-                      type="email"
-                      value={form.email}
-                      onChange={handleChange}
-                      required
-                      className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all ${
-                        darkMode
-                          ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                      } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                    />
-                  </div>
-                </div>
-
-                {/* Password Field */}
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                    <input
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      placeholder="CREATE A PASSWORD..."
-                      value={form.password}
-                      onChange={handleChange}
-                      required
-                      className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm transition-all ${
-                        darkMode
-                          ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                      } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-3 text-gray-400 hover:text-[#E5252A] transition-colors"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Confirm Password Field */}
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <Lock className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      placeholder="CONFIRM YOUR PASSWORD..."
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      required
-                      className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm transition-all ${
-                        darkMode
-                          ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                      } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-3 text-gray-400 hover:text-[#E5252A] transition-colors"
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Location Fields */}
-                {showLocationFields && (
-                  <div>
-                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                      Location Settings
-                    </label>
-                    <div className="space-y-2">
-                      <label
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          form.locationOption === 'auto'
-                            ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                            : darkMode
-                            ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                            : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="locationOption"
-                          value="auto"
-                          checked={form.locationOption === 'auto'}
-                          onChange={handleLocationOptionChange}
-                          className="accent-[#E5252A]"
-                        />
-                        <Target className={`w-4 h-4 ${
-                          form.locationOption === 'auto' ? 'text-[#E5252A]' : darkMode ? 'text-gray-400' : 'text-gray-500'
-                        }`} />
-                        <div className="flex-1">
-                          <div className={`text-xs font-bold uppercase tracking-wider ${
-                            form.locationOption === 'auto'
-                              ? 'text-[#E5252A]'
-                              : darkMode ? 'text-white' : 'text-[#151515]'
-                          }`}>
-                            Auto-detect location
-                          </div>
-                        </div>
-                      </label>
-
-                      <label
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          form.locationOption === 'manual'
-                            ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                            : darkMode
-                            ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                            : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="locationOption"
-                          value="manual"
-                          checked={form.locationOption === 'manual'}
-                          onChange={handleLocationOptionChange}
-                          className="accent-[#E5252A]"
-                        />
-                        <Navigation className={`w-4 h-4 ${
-                          form.locationOption === 'manual' ? 'text-[#E5252A]' : darkMode ? 'text-gray-400' : 'text-gray-500'
-                        }`} />
-                        <div className="flex-1">
-                          <div className={`text-xs font-bold uppercase tracking-wider ${
-                            form.locationOption === 'manual'
-                              ? 'text-[#E5252A]'
-                              : darkMode ? 'text-white' : 'text-[#151515]'
-                          }`}>
-                            Enter manually
-                          </div>
-                        </div>
-                      </label>
-
-                      {form.locationOption === 'manual' && (
-                        <div className="relative">
-                          <MapPin className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                          <input
-                            name="location"
-                            placeholder="e.g., -1.946, 30.128"
-                            value={form.location}
-                            onChange={handleChange}
-                            className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all ${
-                              darkMode
-                                ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                                : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                            } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                          />
-                        </div>
-                      )}
-
-                      <label
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          form.locationOption === 'skip'
-                            ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                            : darkMode
-                            ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                            : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="locationOption"
-                          value="skip"
-                          checked={form.locationOption === 'skip'}
-                          onChange={handleLocationOptionChange}
-                          className="accent-[#E5252A]"
-                        />
-                        <div className="text-sm">⏭️</div>
-                        <div className="flex-1">
-                          <div className={`text-xs font-bold uppercase tracking-wider ${
-                            form.locationOption === 'skip'
-                              ? 'text-[#E5252A]'
-                              : darkMode ? 'text-white' : 'text-[#151515]'
-                          }`}>
-                            Skip for now
-                          </div>
-                        </div>
-                      </label>
-                    </div>
-                  </div>
+                {isLast ? (
+                  <PrimaryButton
+                    onClick={submit}
+                    loading={submitting}
+                    disabled={(mode !== 'add' && !draft.acceptTerms) || (mode === 'add' && Boolean(ownedError))}
+                    className="flex-1 sm:flex-none"
+                  >
+                    {submitting ? (mode === 'add' ? 'Saving…' : 'Creating your account…') : mode === 'add' ? 'Save changes' : 'Create my account'}
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton
+                    onClick={next}
+                    disabled={(currentStep === 'activities' && draft.capabilities.length === 0) || (currentStep === 'email' && !emailVerified)}
+                    className="flex-1 sm:flex-none"
+                  >
+                    Continue <ArrowRight className="w-4 h-4" aria-hidden />
+                  </PrimaryButton>
                 )}
-
-                {/* Terms & Conditions and Privacy Policy Agreement */}
-                <div className="flex items-start gap-2.5 pt-1">
-                  <input
-                    type="checkbox"
-                    id="registerAgreeTerms"
-                    checked={agreeToTerms}
-                    onChange={(e) => setAgreeToTerms(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded-xs border-gray-300 dark:border-gray-700 text-[#E5252A] focus:ring-[#E5252A] accent-[#E5252A] cursor-pointer"
-                  />
-                  <label
-                    htmlFor="registerAgreeTerms"
-                    className={`text-xs cursor-pointer select-none leading-relaxed ${
-                      darkMode ? 'text-gray-300' : 'text-gray-700'
-                    }`}
-                  >
-                    I have read and agree to HafiConnect's{' '}
-                    <Link
-                      to="/terms"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-[#E5252A] hover:underline"
-                    >
-                      Terms &amp; Conditions
-                    </Link>{' '}
-                    and{' '}
-                    <Link
-                      to="/privacy"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-[#E5252A] hover:underline"
-                    >
-                      Privacy Policy
-                    </Link>
-                    .
-                  </label>
-                </div>
-
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={loading || !isRoleDetailsComplete}
-                  className={`w-full py-3 px-4 text-white text-xs font-bold uppercase tracking-wider transition-all rounded-xl shadow-xs active:scale-[0.99] ${
-                    loading || !isRoleDetailsComplete
-                      ? 'bg-gray-400 dark:bg-gray-800 text-gray-200 dark:text-gray-500 cursor-not-allowed'
-                      : 'bg-[#E5252A] hover:bg-[#c91d22]'
-                  }`}
-                >
-                  {loading ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                      <span>Creating account...</span>
-                    </div>
-                  ) : (
-                    'Create account'
-                  )}
-                </button>
-              </form>
-
-              {/* Links */}
-              <div className="mt-6 pt-4 border-t border-[#E5E5E5] dark:border-gray-800 text-center space-y-3">
-                <div>
-                  <Link
-                    to="/login"
-                    className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                      darkMode ? 'text-gray-300 hover:text-[#E5252A]' : 'text-gray-600 hover:text-[#E5252A]'
-                    }`}
-                  >
-                    Already have an account? Sign in
-                  </Link>
-                </div>
-                <div>
-                  <Link
-                    to="/agent/register"
-                    className="text-xs font-bold uppercase tracking-wider transition-colors text-[#E5252A] hover:text-[#c91d22] hover:underline"
-                  >
-                    Register as HafiConnect Agent →
-                  </Link>
-                </div>
               </div>
             </>
-          ) : step === 'google-role-select' ? (
-            /* Google Role Selection Step */
-            <div>
-              <div className="mb-6">
-                <div className="inline-block px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#E5252A] text-white rounded-full mb-2.5 shadow-xs">
-                  Account Setup
-                </div>
-                <h1 className={`text-2xl sm:text-3xl font-extrabold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-[#151515]'}`}>
-                  Select Your Role<span className="text-[#E5252A]">.</span>
-                </h1>
-                <p className={`text-xs font-semibold uppercase tracking-wider mt-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                  Welcome, {googleUserData?.name}! Choose how you want to use HafiConnect
-                </p>
-              </div>
-
-              {error && (
-                <div className="flex items-start gap-3 p-3.5 rounded-xl border border-red-500/20 bg-red-500/10 text-[#E5252A] mb-6">
-                  <AlertCircle className="w-5 h-5 text-[#E5252A] flex-shrink-0 mt-0.5" />
-                  <span className="text-xs font-semibold">{error}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleGoogleRoleSubmit} className="space-y-4">
-                {/* Role Selection */}
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    Select your role
-                  </label>
-                  <div className="space-y-3">
-                    {[
-                      { value: 'service_provider', label: 'Service provider and selling related products', icon: Building },
-                      { value: 'seller', label: 'Selling products and goods', icon: ShoppingCart },
-                      { value: 'customer', label: 'Buying products and find services', icon: Users },
-                    ].map((role) => {
-                      const isSelected = form.role === role.value;
-                      return (
-                        <div
-                          key={role.value}
-                          className={`flex flex-col rounded-xl border cursor-pointer transition-all duration-200 ${
-                            isSelected
-                              ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20 shadow-xs'
-                              : darkMode
-                              ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/40'
-                              : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/40'
-                          }`}
-                          onClick={() => setForm({ ...form, role: role.value })}
-                        >
-                          <div className="flex items-center gap-4 p-4">
-                            {/* Check selection indicator */}
-                            <div className={`w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 transition-colors duration-200 ${
-                              isSelected
-                                ? 'border-[#E5252A] bg-[#E5252A]'
-                                : darkMode ? 'border-gray-600 bg-transparent' : 'border-gray-300 bg-transparent'
-                            }`}>
-                              {isSelected && (
-                                <div className="w-2 h-2 rounded-full bg-white" />
-                              )}
-                            </div>
-
-                            {/* Icon */}
-                            <role.icon className={`w-5 h-5 flex-shrink-0 ${
-                              isSelected
-                                ? 'text-[#E5252A]'
-                                : darkMode ? 'text-gray-400' : 'text-gray-500'
-                            }`} />
-
-                            {/* Label */}
-                            <span className={`text-xs font-bold uppercase tracking-wider ${
-                              isSelected
-                                ? 'text-[#E5252A]'
-                                : darkMode ? 'text-white' : 'text-[#151515]'
-                            }`}>
-                              {role.label}
-                            </span>
-                          </div>
-
-                          {/* Nested dropdown for Service Provider */}
-                          {role.value === 'service_provider' && isSelected && (
-                            <div className="px-4 pb-4 pt-1" onClick={(e) => e.stopPropagation()}>
-                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                Select service to provide
-                              </label>
-                              {loadingServices ? (
-                                <div className="animate-spin rounded-full h-4 w-4 border-2 border-[#E5252A] border-t-transparent"></div>
-                              ) : (
-                                <select
-                                  name="service"
-                                  value={form.service}
-                                  onChange={handleChange}
-                                  required
-                                  className={`w-full p-2.5 rounded-xl border text-xs transition-colors ${
-                                    darkMode
-                                      ? 'bg-gray-800 border-gray-700 text-white focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]'
-                                      : 'bg-white border-[#E5E5E5] text-[#151515] focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]'
-                                  }`}
-                                >
-                                  <option value="">-- Select a service --</option>
-                                  {services.map(service => (
-                                    <option key={service.id} value={service.id}>
-                                      {service.title}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Shop type selection for Seller */}
-                          {role.value === 'seller' && isSelected && (
-                            <div className="px-4 pb-4 pt-1" onClick={(e) => e.stopPropagation()}>
-                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                Select Shop Type
-                              </label>
-                              {loadingShoppingTypes ? (
-                                <div className="animate-spin rounded-full h-4 w-4 border-2 border-[#E5252A] border-t-transparent"></div>
-                              ) : (
-                                <div className="space-y-2" role="radiogroup" aria-label="Shop type">
-                                  {[...shoppingTypes]
-                                    .sort((a, b) => {
-                                      const aIsOther = a.name.toLowerCase().includes('other');
-                                      const bIsOther = b.name.toLowerCase().includes('other');
-                                      if (aIsOther && !bIsOther) return -1;
-                                      if (!aIsOther && bIsOther) return 1;
-                                      return 0;
-                                    })
-                                    .map(st => {
-                                      const isShopTypeSelected = String(st.id) === String(form.shopping_type_id);
-                                      return (
-                                        <label
-                                          key={st.id}
-                                          className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                                            isShopTypeSelected
-                                              ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                                              : darkMode
-                                              ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                                              : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                                          }`}
-                                        >
-                                          <input
-                                            type="radio"
-                                            name="shopping_type_id"
-                                            value={st.id}
-                                            checked={isShopTypeSelected}
-                                            onChange={handleChange}
-                                            className="accent-[#E5252A]"
-                                          />
-                                          <span className={`text-xs font-bold uppercase tracking-wider ${
-                                            isShopTypeSelected
-                                              ? 'text-[#E5252A]'
-                                              : darkMode ? 'text-white' : 'text-[#151515]'
-                                          }`}>
-                                            {st.name}
-                                          </span>
-                                        </label>
-                                      );
-                                    })}
-                                </div>
-                              )}
-                              
-                              {/* Selected Premium Shop Type Details */}
-                              {selectedShopType && selectedShopType.key !== 'other' && (
-                                <div className="mt-3 p-3.5 rounded-xl border border-red-500/20 bg-red-500/5 dark:bg-red-950/20 space-y-1.5">
-                                  <div className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-[#E5252A]">
-                                   Premium Seller Shop
-                                  </div>
-                                  <p className={`text-[11px] leading-relaxed ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                    The selected shop type is a Premium Seller Shop that provides outstanding VIP features. 
-                                    All of your products will be displayed in the shops workspace, and you can easily change your options later.
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Business Name Field for Google Sign-In */}
-                {(form.role === 'service_provider' || form.role === 'seller') && (
-                  <div>
-                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                      Business Name {form.role === 'seller' && selectedShopType?.key === 'other' ? '(Optional)' : ''}
-                    </label>
-                    <div className="relative">
-                      <Building className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                      <input
-                        name="businessName"
-                        placeholder="ENTER YOUR BUSINESS NAME..."
-                        value={form.businessName}
-                        onChange={handleChange}
-                        required={!(form.role === 'seller' && selectedShopType?.key === 'other')}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all ${
-                          darkMode
-                            ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                            : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                        } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* Location Fields - Only for Service Providers */}
-                {showLocationFields && (
-                  <div>
-                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                      Location Settings
-                    </label>
-                    <div className="space-y-2">
-                      <label
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          form.locationOption === 'auto'
-                            ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                            : darkMode
-                            ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                            : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="locationOption"
-                          value="auto"
-                          checked={form.locationOption === 'auto'}
-                          onChange={handleLocationOptionChange}
-                          className="accent-[#E5252A]"
-                        />
-                        <Target className={`w-4 h-4 ${
-                          form.locationOption === 'auto' ? 'text-[#E5252A]' : darkMode ? 'text-gray-400' : 'text-gray-500'
-                        }`} />
-                        <div className="flex-1">
-                          <div className={`text-xs font-bold uppercase tracking-wider ${
-                            form.locationOption === 'auto'
-                              ? 'text-[#E5252A]'
-                              : darkMode ? 'text-white' : 'text-[#151515]'
-                          }`}>
-                            Auto-detect location
-                          </div>
-                        </div>
-                      </label>
-
-                      <label
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          form.locationOption === 'manual'
-                            ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                            : darkMode
-                            ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                            : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="locationOption"
-                          value="manual"
-                          checked={form.locationOption === 'manual'}
-                          onChange={handleLocationOptionChange}
-                          className="accent-[#E5252A]"
-                        />
-                        <Navigation className={`w-4 h-4 ${
-                          form.locationOption === 'manual' ? 'text-[#E5252A]' : darkMode ? 'text-gray-400' : 'text-gray-500'
-                        }`} />
-                        <div className="flex-1">
-                          <div className={`text-xs font-bold uppercase tracking-wider ${
-                            form.locationOption === 'manual'
-                              ? 'text-[#E5252A]'
-                              : darkMode ? 'text-white' : 'text-[#151515]'
-                          }`}>
-                            Enter manually
-                          </div>
-                        </div>
-                      </label>
-
-                      {form.locationOption === 'manual' && (
-                        <div className="relative">
-                          <MapPin className={`absolute left-3 top-3 w-4 h-4 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`} />
-                          <input
-                            name="location"
-                            placeholder="e.g., -1.946, 30.128"
-                            value={form.location}
-                            onChange={handleChange}
-                            className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all ${
-                              darkMode
-                                ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
-                                : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'
-                            } focus:outline-none focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A]`}
-                          />
-                        </div>
-                      )}
-
-                      <label
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          form.locationOption === 'skip'
-                            ? 'border-[#E5252A] bg-red-500/5 dark:bg-red-950/20'
-                            : darkMode
-                            ? 'border-gray-800 bg-gray-800/40 hover:border-[#E5252A]/50'
-                            : 'border-[#E5E5E5] bg-white hover:border-[#E5252A]/50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="locationOption"
-                          value="skip"
-                          checked={form.locationOption === 'skip'}
-                          onChange={handleLocationOptionChange}
-                          className="accent-[#E5252A]"
-                        />
-                        <div className="text-sm">⏭️</div>
-                        <div className="flex-1">
-                          <div className={`text-xs font-bold uppercase tracking-wider ${
-                            form.locationOption === 'skip'
-                              ? 'text-[#E5252A]'
-                              : darkMode ? 'text-white' : 'text-[#151515]'
-                          }`}>
-                            Skip for now
-                          </div>
-                        </div>
-                      </label>
-                    </div>
-                  </div>
-                )}
-
-                {/* Terms & Conditions and Privacy Policy Agreement */}
-                <div className="flex items-start gap-2.5 pt-1">
-                  <input
-                    type="checkbox"
-                    id="registerAgreeTerms"
-                    checked={agreeToTerms}
-                    onChange={(e) => setAgreeToTerms(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded-xs border-gray-300 dark:border-gray-700 text-[#E5252A] focus:ring-[#E5252A] accent-[#E5252A] cursor-pointer"
-                  />
-                  <label
-                    htmlFor="registerAgreeTerms"
-                    className={`text-xs cursor-pointer select-none leading-relaxed ${
-                      darkMode ? 'text-gray-300' : 'text-gray-700'
-                    }`}
-                  >
-                    I have read and agree to HafiConnect's{' '}
-                    <Link
-                      to="/terms"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-[#E5252A] hover:underline"
-                    >
-                      Terms &amp; Conditions
-                    </Link>{' '}
-                    and{' '}
-                    <Link
-                      to="/privacy"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-[#E5252A] hover:underline"
-                    >
-                      Privacy Policy
-                    </Link>
-                    .
-                  </label>
-                </div>
-
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={loading || !isRoleDetailsComplete}
-                  className={`w-full py-3.5 px-4 text-white text-xs font-bold uppercase tracking-wider transition-all rounded-xl shadow-xs active:scale-[0.99] ${
-                    loading || !isRoleDetailsComplete
-                      ? 'bg-gray-400 dark:bg-gray-800 text-gray-200 dark:text-gray-500 cursor-not-allowed'
-                      : 'bg-[#E5252A] hover:bg-[#c91d22]'
-                  }`}
-                >
-                  {loading ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                      <span>Completing registration...</span>
-                    </div>
-                  ) : (
-                    'Complete registration'
-                  )}
-                </button>
-              </form>
-            </div>
-          ) : (
-            /* Verification Step */
-            <div>
-              <VerifyEmailForm email={userEmail} />
-            </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="text-center mt-6">
-          <p className={`text-[10px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
-            Secure registration powered by HafiConnect<span className="text-[#E5252A]">.</span>
+        {!completed && mode !== 'add' && (
+          <p className={`mt-6 text-center text-sm ${t.muted}`}>
+            Already have an account?{' '}
+            <Link to="/login" className="font-bold text-[#E5252A] hover:underline">
+              Sign in
+            </Link>
           </p>
-        </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+function Review({ draft, mode, email, services, sellerCategories, onEdit, steps, errors, onAcceptTerms }: {
+  draft: Draft;
+  mode: Mode;
+  email: string;
+  services: ServiceItem[];
+  sellerCategories: SellerCategory[];
+  onEdit: (s: StepId) => void;
+  steps: StepId[];
+  errors: Errors;
+  onAcceptTerms: (v: boolean) => void;
+}) {
+  const t = useTone();
+  const s = draft.seller;
+  const sp = draft.serviceProvider;
+  const serviceTitles = sp.serviceIds.map((id) => services.find((x) => x.id === id)?.title).filter(Boolean);
+
+  const sections: { step: StepId; title: string; rows: [string, string | undefined | false][] }[] = [
+    { step: 'activities', title: 'What you want to do', rows: [['Activities', draft.capabilities.map(activityTitle).join(', ')]] },
+  ];
+  if (mode !== 'add') {
+    sections.push({ step: 'about', title: 'Your details', rows: [['Name', draft.name], ['Phone', draft.phone && `+250 ${draft.phone.replace(/^(\+?250|0)/, '')}`]] });
+    sections.push({ step: mode === 'email' ? 'email' : 'about', title: 'Email', rows: [['Email', email], ['Status', 'Verified']] });
+  }
+  if (steps.includes('seller')) {
+    sections.push({
+      step: 'seller',
+      title: 'Selling',
+      rows: [
+        ['Products', s.productCategories
+          .map((c) => {
+            const name = sellerCategories.find((x) => x.key === c)?.name ?? c;
+            return c === 'other' && s.otherProductCategory.trim() ? `${name} (${s.otherProductCategory.trim()})` : name;
+          })
+          .join(', ')],
+      ],
+    });
+  }
+  if (steps.includes('services')) {
+    sections.push({
+      step: 'services',
+      title: 'Services',
+      rows: [
+        ['Provider type', labelOf(PROVIDER_TYPE_OPTIONS, sp.providerType)],
+        ['Name', sp.serviceName],
+        ['Owner / manager', sp.ownerName],
+        ['Services', [...serviceTitles, sp.includesOther ? sp.otherService : ''].filter(Boolean).join(', ')],
+        ['Credentials', sp.credentials.length ? `${sp.credentials.length} declared · not verified yet` : 'None declared'],
+      ],
+    });
+  }
+  if (draft.capabilities.includes('property_publisher')) {
+    sections.push({
+      step: 'activities',
+      title: 'Real estate',
+      rows: [['Publishing properties', 'Ready as soon as you finish']],
+    });
+  }
+  if (draft.capabilities.includes('agent')) {
+    sections.push({
+      step: 'activities',
+      title: 'HafiConnect Agent',
+      rows: [['Agent dashboard', 'Ready as soon as you finish']],
+    });
+  }
+
+  return (
+    <div>
+      <StepHeading title="Review and finish" description="Check your answers. You can edit any section before you finish." />
+      <div className="grid gap-3">
+        {sections.map((sec) => (
+          <section key={sec.title} className={`rounded-xl border p-4 ${t.divider}`} aria-label={sec.title}>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className={`text-sm font-bold ${t.heading}`}>{sec.title}</h2>
+              {sec.step !== 'review' && (
+                <button type="button" onClick={() => onEdit(sec.step)} className="inline-flex items-center gap-1 text-xs font-bold text-[#E5252A] hover:underline" aria-label={`Edit ${sec.title}`}>
+                  <Pencil className="w-3.5 h-3.5" aria-hidden /> Edit
+                </button>
+              )}
+            </div>
+            <dl className="grid gap-1.5">
+              {sec.rows
+                .filter(([, v]) => Boolean(v))
+                .map(([k, v]) => (
+                  <div key={k} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-2 text-sm">
+                    <dt className={t.muted}>{k}</dt>
+                    <dd className={`${t.heading} min-w-0 [overflow-wrap:anywhere]`}>{v}</dd>
+                  </div>
+                ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+
+      {mode !== 'add' && (
+        <div className="mt-5">
+          <label className={`flex items-start gap-2.5 text-sm cursor-pointer ${t.muted}`}>
+            <input
+              type="checkbox"
+              checked={draft.acceptTerms}
+              onChange={(e) => onAcceptTerms(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-[#E5252A] cursor-pointer"
+            />
+            <span>
+              I have read and agree to HafiConnect's{' '}
+              <Link to="/terms" target="_blank" rel="noopener noreferrer" className="font-bold text-[#E5252A] hover:underline">
+                Terms &amp; Conditions
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-[#E5252A] hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </span>
+          </label>
+          {errors.acceptTerms && <FieldError>{errors.acceptTerms}</FieldError>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+function Completion({ completed, mode, onContinue }: { completed: Completed; mode: Mode; onContinue: () => void }) {
+  const t = useTone();
+  const statusText = (c: CapabilityRecord) => {
+    if (c.status === 'pending_review') return { text: 'Waiting for review', pending: true };
+    if (c.status === 'rejected') return { text: 'Not approved', pending: true };
+    if (c.capability === 'seller' && c.details?.storefront_status === 'pending_review') {
+      return { text: 'Active · storefront category under review', pending: true };
+    }
+    if (c.verification_status === 'not_submitted') return { text: 'Active · not verified yet', pending: true };
+    return { text: 'Active', pending: false };
+  };
+  const hasPending = completed.capabilities.some((c) => statusText(c).pending);
+
+  return (
+    <div className="text-center">
+      <div className="mx-auto w-14 h-14 rounded-full bg-green-500/10 flex items-center justify-center mb-4">
+        <CheckCircle2 className="w-8 h-8 text-green-600" aria-hidden />
+      </div>
+      <h1 className={`text-xl sm:text-2xl font-extrabold tracking-tight ${t.heading}`} tabIndex={-1} data-step-heading>
+        {mode === 'add' ? 'Your account has been updated' : 'Welcome to HafiConnect!'}
+      </h1>
+      <p className={`mt-1 text-sm ${t.muted}`}>Here is what's set up on your account.</p>
+
+      <ul className="mt-5 grid gap-2 text-left">
+        {completed.capabilities.map((c) => {
+          const st = statusText(c);
+          return (
+            <li key={c.capability} className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${t.divider}`}>
+              <span className={`text-sm font-bold ${t.heading}`}>{activityTitle(c.capability)}</span>
+              <span className={`inline-flex items-center gap-1 text-xs font-semibold ${st.pending ? 'text-amber-600' : 'text-green-600'}`}>
+                {st.pending ? <Clock className="w-3.5 h-3.5" aria-hidden /> : <CheckCircle2 className="w-3.5 h-3.5" aria-hidden />}
+                {st.text}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {hasPending && (
+        <div className="mt-4 text-left">
+          <Notice>
+            You can already use everything marked Active. Items waiting for review are switched on once the HafiConnect team has checked them. Location, prices and
+            listings are added from your dashboard when you're ready.
+          </Notice>
+        </div>
+      )}
+
+      <PrimaryButton onClick={onContinue} className="mt-6 w-full">
+        Go to my dashboard <ArrowRight className="w-4 h-4" aria-hidden />
+      </PrimaryButton>
     </div>
   );
 }

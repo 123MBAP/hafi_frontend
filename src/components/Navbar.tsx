@@ -55,6 +55,10 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const roles = Array.isArray(user?.roles) ? user.roles : [];
+  // Agents who don't also sell or offer services go to their agent area, not the provider dashboard.
+  const isAgentCustomer = roles.includes('agent') && !roles.some((r: string) => ['seller', 'service_provider', 'admin'].includes(r));
+  const dashboardPath = isAgentCustomer ? '/dashboard/agent' : '/dashboard';
+  const dashboardLabel = isAgentCustomer ? 'Agent Dashboard' : 'Provider Dashboard';
   const { darkMode, toggleDarkMode } = useDarkMode();
   const { isPhaseEnabled } = usePhases();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -414,13 +418,13 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
                           <Menu.Item>
                             {({ active }) => (
                               <Link
-                                to="/dashboard"
+                                to={dashboardPath}
                                 className={`flex items-center gap-2.5 px-4 py-2 text-xs font-semibold ${
                                   active ? (darkMode ? 'bg-zinc-800 text-white' : 'bg-gray-50 text-[#E5252A]') : ''
                                 }`}
                               >
                                 <LayoutDashboard className="w-4 h-4 text-gray-400" />
-                                Provider Dashboard
+                                {dashboardLabel}
                               </Link>
                             )}
                           </Menu.Item>
@@ -764,12 +768,12 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
                       </Link>
                     ) : (
                       <Link
-                        to="/dashboard"
+                        to={dashboardPath}
                         onClick={closeMenu}
                         className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider"
                       >
                         <LayoutDashboard className="w-4 h-4 text-gray-400" />
-                        Provider Dashboard
+                        {dashboardLabel}
                       </Link>
                     )}
                   </>

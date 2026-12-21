@@ -53,7 +53,8 @@ export default function DashboardOverviewPage() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (roles.includes('agent')) {
+    // The overview is for sellers and providers; agents (customers otherwise) start in their area.
+    if (roles.includes('agent') && !roles.some((r: string) => ['seller', 'service_provider', 'admin'].includes(r))) {
       navigate('/dashboard/agent', { replace: true });
       return;
     }

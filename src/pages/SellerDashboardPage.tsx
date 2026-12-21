@@ -1,7 +1,7 @@
 import { notify } from '@/utils/notify';
 import { useAuth } from '@/context/AuthContext';
 import { useDarkMode } from "@/context/DarkMode";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiEdit2, FiSave, FiSearch, FiTrash2, FiUpload, FiVideo, FiX } from "react-icons/fi";
 
 import AccountSummaryCard from '../components/DashboardParts/AccountSummaryCard';
@@ -15,6 +15,8 @@ import { uploadMultipleFilesToR2 } from '../services/r2UploadService';
 
 // Types (unchanged)
 interface Category { id: string; name: string; description: string; }
+/** A category the seller chose at sign-up, with its sub-categories (the upload categories). */
+interface CategoryGroup { key: string; name: string; subcategories: Category[]; }
 interface Product {
   id?: number;
   title: string;
@@ -101,6 +103,10 @@ export default function SellerDashboardPage() {
   // const [darkMode, setDarkMode] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [allCategories, setAllCategories] = useState<Category[]>([]);
+  // Sub-categories of the categories chosen at sign-up; null for sellers with none on record.
+  const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[] | null>(null);
+  // Every product upload category, to name products filed outside the seller's own list.
+  const [globalCategories, setGlobalCategories] = useState<Category[]>([]);
   const [selectedCategoryIds, setSelected] = useState<string[]>([]);
   const [showForm, setShowForm] = useState<Record<string, boolean>>({});
   const [productForms, setProductForms] = useState<Record<string, Product>>({});
@@ -281,6 +287,7 @@ export default function SellerDashboardPage() {
             const allCatData = await allCatRes.json();
             if (allCatData.uploadCategories) {
               setAllCategories(allCatData.uploadCategories);
+              setGlobalCategories(allCatData.uploadCategories);
             }
           }
         } catch (e) {
@@ -301,8 +308,33 @@ export default function SellerDashboardPage() {
           setShowForm({ [sellerCat.id]: true }); // Auto-open the upload form for convenience!
           setProductUploads({ [sellerCat.id]: [] });
         } else {
-          console.log("DEBUG: User has other category or no category:", profileData.shopping_type_key);
-          // Otherwise fetch all product upload categories
+          // Sellers get the sub-categories of the product categories they chose at sign-up.
+          let ownGroups: CategoryGroup[] | null = null;
+          try {
+            const ownRes = await fetchWithAutoLogout(`${API_BASE}/api/seller/upload-categories`);
+            if (ownRes.ok) {
+              const ownData = await ownRes.json();
+              if (ownData.chosen && Array.isArray(ownData.groups)) {
+                ownGroups = ownData.groups.map((g: { key: string; name: string; subcategories: { id: string; name: string }[] }) => ({
+                  key: g.key,
+                  name: g.name,
+                  subcategories: g.subcategories.map((c) => ({ id: String(c.id), name: c.name, description: g.name })),
+                }));
+              }
+            }
+          } catch (e) {
+            console.error("Error fetching the seller's categories:", e);
+          }
+          if (!active) return;
+          if (ownGroups && ownGroups.some((g) => g.subcategories.length > 0)) {
+            const own = ownGroups.flatMap((g) => g.subcategories);
+            setCategoryGroups(ownGroups);
+            setCategories(own);
+            setAllCategories(own);
+            setProductUploads(Object.fromEntries(own.map((c) => [c.id, [] as Product[]])));
+            return;
+          }
+          // No categories on record (older sellers): every product upload category, as before.
           const catRes = await fetch(`${API_BASE}/api/upload/categories?type=product`);
           if (!catRes.ok) throw new Error("Failed to load categories");
           const catData = await catRes.json();
@@ -364,6 +396,20 @@ export default function SellerDashboardPage() {
       loadProducts();
     }
   }, [categories, token, sellerProfile]);
+
+  // Products already filed under a category outside the seller's own list stay reachable.
+  const earlierCategories = useMemo<Category[]>(() => {
+    if (!categoryGroups) return [];
+    const own = new Set(categories.map((c) => c.id));
+    return Object.keys(productUploads)
+      .filter((id) => !own.has(id) && (productUploads[id]?.length ?? 0) > 0)
+      .map((id) => ({
+        id,
+        name: id === 'uncategorized' ? 'Uncategorised' : globalCategories.find((c) => String(c.id) === id)?.name || 'Other category',
+        description: 'Earlier uploads',
+      }));
+  }, [categoryGroups, categories, productUploads, globalCategories]);
+  const shownCategories = useMemo(() => [...categories, ...earlierCategories], [categories, earlierCategories]);
 
   // Load current subscription/plan restrictions for this seller
   useEffect(() => {
@@ -598,37 +644,53 @@ export default function SellerDashboardPage() {
               >
                 {categories.length}
               </span>
-              Product Categories
+              {categoryGroups ? 'Your Product Categories' : 'Product Categories'}
             </h2>
             <p className='text-black/70 dark:text-white/70 mb-6'>
-              Select from the product category list to start uploading your products
+              {categoryGroups
+                ? 'Select a product category to start listing your items.'
+                : 'Select from the product category list to start uploading your products'}
             </p>
-            <div className="flex flex-wrap gap-3">
-              {categories.map(cat => (
-                <button
-                  key={cat.id}
-                  onClick={() => toggleCategory(cat.id)}
-                  className={`px-4 py-2 font-semibold text-xs uppercase tracking-wider transition-all duration-300 flex items-center gap-2 border
-                    ${selectedCategoryIds.includes(cat.id)
-                      ? "bg-[#E5252A] border-[#E5252A] text-white rounded-xl shadow-xs"
-                      : darkMode
-                        ? "bg-black border-white/30 hover:bg-black text-white/80"
-                        : "bg-white dark:bg-gray-900 border-[#E5E5E5] dark:border-gray-800 text-[#151515] dark:text-gray-200 rounded-xl hover:border-[#E5252A]/50"}
-                    ${productUploads[cat.id]?.length ? "pr-3" : "pr-4"}`}
+            {(categoryGroups ? [
+              ...categoryGroups.map((g) => ({ title: g.name, items: g.subcategories })),
+              ...(earlierCategories.length ? [{ title: 'Earlier uploads', items: earlierCategories }] : []),
+            ] : [{ title: '', items: categories }]).map((group) => (
+              <div key={group.title || 'all'} className={group.title ? 'mb-5' : ''}>
+                {group.title && (
+                  <h3 className="text-xs font-bold uppercase tracking-wider mb-2 text-[#666666] dark:text-white/60">{group.title}</h3>
+                )}
+                {group.items.length === 0 ? (
+                  <p className="text-xs text-[#666666] dark:text-white/50">No sub-categories yet.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-3">
+                    {group.items.map(cat => (
+                        <button
+                          key={cat.id}
+                          onClick={() => toggleCategory(cat.id)}
+                          className={`px-4 py-2 font-semibold text-xs uppercase tracking-wider transition-all duration-300 flex items-center gap-2 border
+                            ${selectedCategoryIds.includes(cat.id)
+                              ? "bg-[#E5252A] border-[#E5252A] text-white rounded-xl shadow-xs"
+                              : darkMode
+                                ? "bg-black border-white/30 hover:bg-black text-white/80"
+                                : "bg-white dark:bg-gray-900 border-[#E5E5E5] dark:border-gray-800 text-[#151515] dark:text-gray-200 rounded-xl hover:border-[#E5252A]/50"}
+                            ${productUploads[cat.id]?.length ? "pr-3" : "pr-4"}`}
                  
-                >
-                  {cat.name}
-                  {productUploads[cat.id]?.length > 0 && (
-                    <span 
-                      className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5"
+                        >
+                          {cat.name}
+                          {productUploads[cat.id]?.length > 0 && (
+                            <span 
+                              className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5"
                      
-                    >
-                      {productUploads[cat.id]?.length}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+                            >
+                              {productUploads[cat.id]?.length}
+                            </span>
+                          )}
+                        </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
           </section>
         )}
 
@@ -637,7 +699,7 @@ export default function SellerDashboardPage() {
           <section className="mb-12">
             <div className="grid gap-8">
               {selectedCategoryIds.map(cid => {
-                const cat = categories.find(c => c.id === cid);
+                const cat = shownCategories.find(c => c.id === cid);
                 if (!cat) return null;
 
                 return (
@@ -1004,7 +1066,7 @@ export default function SellerDashboardPage() {
             <div className="space-y-10">
               {Object.entries(productUploads).map(([cid, products]) => {
                 if (products.length === 0) return null;
-                const cat = categories.find(c => c.id === cid);
+                const cat = shownCategories.find(c => c.id === cid);
                 return (
                   <div key={cid}>
                     <h3 className="text-base font-bold uppercase tracking-tight mb-4 flex items-center gap-2">
@@ -1107,6 +1169,12 @@ export default function SellerDashboardPage() {
                    
                   >
                     <option value="uncategorized">Uncategorised</option>
+                    {/* A product filed outside the seller's own list keeps showing its category. */}
+                    {editForm.category_id && editForm.category_id !== 'uncategorized' && !allCategories.some((c) => String(c.id) === String(editForm.category_id)) && (
+                      <option value={editForm.category_id}>
+                        {globalCategories.find((c) => String(c.id) === String(editForm.category_id))?.name || 'Current category'}
+                      </option>
+                    )}
                     {allCategories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}

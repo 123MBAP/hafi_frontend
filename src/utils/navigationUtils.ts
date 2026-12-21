@@ -20,14 +20,15 @@ export function getNavigationPath(roles: string[] | string): string {
     // Admin gets priority routing
     if (roleArr.includes('admin')) return '/admin/dashboard';
 
-    // Agent routing
-    if (roleArr.includes('agent')) return '/dashboard/agent';
-
     // If user has service_provider role (with or without other roles), go to provider dashboard
     if (roleArr.includes('service_provider')) return '/dashboard/provider';
 
     // If user has seller role (with or without other roles), go to seller dashboard
     if (roleArr.includes('seller')) return '/dashboard/seller';
+
+    // Every account has the agent role (like customer), so it only decides where to land for
+    // older agent-portal sign-ins that have nothing else.
+    if (roleArr.includes('agent') && !roleArr.includes('customer')) return '/dashboard/agent';
 
     // Default to services page
     return '/services';

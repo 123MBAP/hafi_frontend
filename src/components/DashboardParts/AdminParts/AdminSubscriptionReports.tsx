@@ -190,37 +190,37 @@ export default function AdminSubscriptionReports({
     <div className="space-y-8 animate-fadeIn">
       {/* Metrics Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className={`p-6 border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+        <div className={`p-6 border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
           <div className="flex justify-between items-center">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Subscribed Accounts</p>
-              <h3 className="text-2xl font-black mt-1 text-emerald-500">{totalSubscribed}</h3>
+              <h3 className="text-2xl font-black mt-1 text-red-600">{totalSubscribed}</h3>
             </div>
-            <div className={`p-3 border ${darkMode ? 'bg-emerald-950/20 border-emerald-800/30 text-emerald-450' : 'bg-emerald-50 border-emerald-100 text-emerald-600'}`} style={{ borderRadius: '2px' }}>
+            <div className={`p-3 border ${darkMode ? 'bg-red-950/20 border-red-800/30 text-red-400' : 'bg-red-50 border-red-100 text-red-600'}`} style={{ borderRadius: '12px' }}>
               <CheckCircle className="w-5 h-5" />
             </div>
           </div>
         </div>
 
-        <div className={`p-6 border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+        <div className={`p-6 border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
           <div className="flex justify-between items-center">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Expired Accounts</p>
               <h3 className="text-2xl font-black mt-1 text-red-500">{totalExpired}</h3>
             </div>
-            <div className={`p-3 border ${darkMode ? 'bg-red-950/20 border-red-800/30 text-red-450' : 'bg-red-50 border-red-100 text-red-650'}`} style={{ borderRadius: '2px' }}>
+            <div className={`p-3 border ${darkMode ? 'bg-red-950/20 border-red-800/30 text-red-400' : 'bg-red-50 border-red-100 text-red-600'}`} style={{ borderRadius: '12px' }}>
               <XCircle className="w-5 h-5" />
             </div>
           </div>
         </div>
 
-        <div className={`p-6 border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+        <div className={`p-6 border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
           <div className="flex justify-between items-center">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Revenue (Filtered)</p>
               <h3 className="text-2xl font-black mt-1 text-blue-500">RWF {totalRevenue.toLocaleString()}</h3>
             </div>
-            <div className={`p-3 border ${darkMode ? 'bg-blue-950/20 border-blue-800/30 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`} style={{ borderRadius: '2px' }}>
+            <div className={`p-3 border ${darkMode ? 'bg-blue-950/20 border-blue-800/30 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`} style={{ borderRadius: '12px' }}>
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
@@ -228,9 +228,9 @@ export default function AdminSubscriptionReports({
       </div>
 
       {/* Visual Chart - Monthly Trend */}
-      <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+      <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
         <h3 className={`text-xs font-bold uppercase tracking-wider mb-6 flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-          <TrendingUp className="w-4 h-4 text-emerald-500" />
+          <TrendingUp className="w-4 h-4 text-red-600" />
           <span>Monthly Revenue Trend ({chartLabel})</span>
         </h3>
 
@@ -242,15 +242,15 @@ export default function AdminSubscriptionReports({
               <div key={idx} className="flex flex-col items-center flex-1 group">
                 {/* Tooltip on hover */}
                 <div className={`opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute -translate-y-12 px-2.5 py-1 text-[10px] font-bold uppercase border shadow-sm shrink-0 whitespace-nowrap z-10
-                  ${darkMode ? 'bg-gray-900 border-gray-700 text-emerald-400' : 'bg-white border-gray-250 text-emerald-600'}`}
-                  style={{ borderRadius: '2px' }}
+                  ${darkMode ? 'bg-gray-950 border-gray-800 text-red-400' : 'bg-white border-gray-200 text-red-600'}`}
+                  style={{ borderRadius: '12px' }}
                 >
                   RWF {val.toLocaleString()}
                 </div>
                 {/* Bar */}
                 <div className="w-full bg-gray-100 dark:bg-gray-700 h-32 flex items-end" style={{ borderRadius: '1px' }}>
                   <div 
-                    className="w-full bg-gradient-to-t from-emerald-600 to-emerald-400 hover:opacity-90 transition-all duration-300"
+                    className="w-full bg-gradient-to-t from-red-600 to-red-400 hover:opacity-90 transition-all duration-300"
                     style={{ height: `${Math.max(pct, 2)}%`, borderRadius: '1px' }}
                   />
                 </div>
@@ -263,11 +263,11 @@ export default function AdminSubscriptionReports({
       </div>
 
       {/* Control filters bar */}
-      <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+      <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
           {/* Search bar */}
           <div>
-            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               Search User
             </label>
             <div className="relative">
@@ -278,9 +278,9 @@ export default function AdminSubscriptionReports({
                 placeholder="Name or email..."
                 className={`w-full pl-9 pr-3 py-2 border outline-none text-sm transition-colors
                   ${darkMode 
-                    ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500 placeholder-gray-600' 
-                    : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600 placeholder-gray-400'}`}
-                style={{ borderRadius: '2px' }}
+                    ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600 placeholder-gray-600' 
+                    : 'bg-white border-gray-300 text-gray-900 focus:border-red-600 placeholder-gray-400'}`}
+                style={{ borderRadius: '12px' }}
               />
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
             </div>
@@ -288,7 +288,7 @@ export default function AdminSubscriptionReports({
 
           {/* Status filter */}
           <div>
-            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               Subscription Status
             </label>
             <select
@@ -296,9 +296,9 @@ export default function AdminSubscriptionReports({
               onChange={(e) => setStatusFilter(e.target.value)}
               className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                 ${darkMode 
-                  ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500' 
-                  : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600'}`}
-              style={{ borderRadius: '2px' }}
+                  ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600' 
+                  : 'bg-white border-gray-300 text-gray-900 focus:border-red-600'}`}
+              style={{ borderRadius: '12px' }}
             >
               <option value="all">All statuses</option>
               <option value="active">Subscribed</option>
@@ -309,7 +309,7 @@ export default function AdminSubscriptionReports({
 
           {/* Month filter */}
           <div>
-            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               Subscription Month
             </label>
             <select
@@ -317,9 +317,9 @@ export default function AdminSubscriptionReports({
               onChange={(e) => setMonthFilter(e.target.value)}
               className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                 ${darkMode 
-                  ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500' 
-                  : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600'}`}
-              style={{ borderRadius: '2px' }}
+                  ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600' 
+                  : 'bg-white border-gray-300 text-gray-900 focus:border-red-600'}`}
+              style={{ borderRadius: '12px' }}
             >
               <option value="all">All months</option>
               {months.map((m) => (
@@ -330,7 +330,7 @@ export default function AdminSubscriptionReports({
 
           {/* Year filter */}
           <div>
-            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               Subscription Year
             </label>
             <select
@@ -338,9 +338,9 @@ export default function AdminSubscriptionReports({
               onChange={(e) => setYearFilter(e.target.value)}
               className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                 ${darkMode 
-                  ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500' 
-                  : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600'}`}
-              style={{ borderRadius: '2px' }}
+                  ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600' 
+                  : 'bg-white border-gray-300 text-gray-900 focus:border-red-600'}`}
+              style={{ borderRadius: '12px' }}
             >
               <option value="all">All years (From 2026)</option>
               {years.map((y) => (
@@ -352,7 +352,7 @@ export default function AdminSubscriptionReports({
       </div>
 
       {/* Reports Table Card */}
-      <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+      <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-4">
           <h3 className={`text-base font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-gray-900'}`}>
             Subscription Records List
@@ -364,9 +364,9 @@ export default function AdminSubscriptionReports({
               disabled={filteredReports.length === 0}
               className={`flex items-center justify-center gap-1.5 px-4 py-2 border text-xs font-bold uppercase tracking-wider transition-colors
                 ${filteredReports.length === 0
-                  ? 'bg-gray-250 border-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-750'
-                  : 'bg-emerald-500 border-emerald-500 hover:bg-emerald-600 text-white shadow-sm'}`}
-              style={{ borderRadius: '2px' }}
+                  ? 'bg-gray-200 border-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-800'
+                  : 'bg-red-600 border-red-600 hover:bg-black text-white shadow-sm'}`}
+              style={{ borderRadius: '12px' }}
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
@@ -376,9 +376,9 @@ export default function AdminSubscriptionReports({
               onClick={fetchReports}
               className={`flex items-center justify-center p-2 border transition-colors
                 ${darkMode 
-                  ? 'bg-gray-900 border-gray-750 text-white hover:bg-gray-850' 
-                  : 'bg-white border-gray-300 text-gray-855 hover:bg-gray-50'}`}
-              style={{ borderRadius: '2px' }}
+                  ? 'bg-gray-950 border-gray-800 text-white hover:bg-gray-850' 
+                  : 'bg-white border-gray-300 text-gray-900 hover:bg-gray-50'}`}
+              style={{ borderRadius: '12px' }}
               title="Refresh logs"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -403,14 +403,14 @@ export default function AdminSubscriptionReports({
                   <th className="pb-3 text-right">Expires At</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-150 dark:divide-gray-755 text-gray-700 dark:text-gray-300">
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
                 {filteredReports.map((r, idx) => (
                   <tr key={`${r.user_id}-${r.subscription_id || idx}`} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
                     <td className="py-3.5 pr-2">
                       <span className="font-bold block text-sm">{r.user_name || 'Anonymous User'}</span>
                       <span className="text-[10px] text-gray-500 block font-mono">{r.user_email}</span>
                     </td>
-                    <td className="py-3.5 pr-2 font-bold uppercase text-emerald-500">
+                    <td className="py-3.5 pr-2 font-bold uppercase text-red-600">
                       {r.plan_name}
                     </td>
                     <td className="py-3.5 text-center pr-2">
@@ -420,7 +420,7 @@ export default function AdminSubscriptionReports({
                           : r.status === 'expired' 
                           ? 'bg-red-500/10 border-red-500/20 text-red-500' 
                           : 'bg-gray-500/10 border-gray-500/20 text-gray-500'}`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       >
                         {r.status === 'active' ? 'Subscribed' : r.status}
                       </span>
@@ -435,7 +435,7 @@ export default function AdminSubscriptionReports({
                         ? new Date(r.subscription_date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) 
                         : 'N/A'}
                     </td>
-                    <td className="py-3.5 text-right text-gray-550">
+                    <td className="py-3.5 text-right text-gray-500">
                       {r.ends_at 
                         ? new Date(r.ends_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) 
                         : 'N/A'}

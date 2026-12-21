@@ -53,9 +53,14 @@ module.exports = {
           '0%': { transform: 'translateX(100%)' },
           '100%': { transform: 'translateX(-100%)' },
         },
+        stepIn: {
+          '0%': { opacity: '0', transform: 'translateY(6px)' },
+          '100%': { opacity: '1', transform: 'none' },
+        },
       },
       animation: {
         'scroll': 'scroll 100s linear infinite',
+        'step-in': 'stepIn 0.22s ease-out',
       },
     },
   },
