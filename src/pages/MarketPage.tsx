@@ -24,6 +24,10 @@ export interface MarketProductCat {
   name: string;
   description: string;
   image_url?: string;
+  /** Sub-categories: the upload categories products are filed under. */
+  subcategories: { id: string; name: string }[];
+  /** True for the old flat list (no admin categories): the category is its own sub-category. */
+  flat?: boolean;
 }
 
 interface Product {
@@ -158,6 +162,7 @@ export default function MarketWithCategoryProducts() {
   const [categories, setCategories] = useState<MarketProductCat[]>([]);
   const [loadingCats, setLoadingCats] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<MarketProductCat | null>(null);
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
@@ -203,10 +208,15 @@ export default function MarketWithCategoryProducts() {
   const preSelectedCategoryId = queryParams.get("categoryId");
 
   const filteredAndSortedProducts = useMemo(() => {
-    const categoryId = selectedCategory ? String(selectedCategory.id) : '';
+    // A sub-category narrows to it; a category alone shows everything under its sub-categories.
+    const allowed = selectedSubcategoryId
+      ? new Set([selectedSubcategoryId])
+      : selectedCategory
+        ? new Set(selectedCategory.subcategories.map((sub) => sub.id))
+        : null;
 
     return products
-      .filter(product => !categoryId || String(product.category_id) === categoryId)
+      .filter(product => !allowed || allowed.has(String(product.category_id)))
       .filter(product => {
         if (filterProviderId && String(product.providerId) !== String(filterProviderId)) {
           return false;
@@ -235,9 +245,10 @@ export default function MarketWithCategoryProducts() {
             return (b.views?.length || 0) - (a.views?.length || 0);
         }
       });
-  }, [products, selectedCategory, searchQuery, sortBy, filterProviderId, conditionFilter]);
+  }, [products, selectedCategory, selectedSubcategoryId, searchQuery, sortBy, filterProviderId, conditionFilter]);
 
-  const categoryCounts = useMemo(() => {
+  /** Products per sub-category (upload category id). */
+  const subcategoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     products.forEach(product => {
       const key = String(product.category_id || '');
@@ -247,11 +258,22 @@ export default function MarketWithCategoryProducts() {
     return counts;
   }, [products]);
 
+  /** Products per category: the sum over its sub-categories. */
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    categories.forEach(cat => {
+      counts[cat.id] = cat.subcategories.reduce((sum, sub) => sum + (subcategoryCounts[sub.id] || 0), 0);
+    });
+    return counts;
+  }, [categories, subcategoryCounts]);
+
   const fetchInitialData = async () => {
     setLoadingCats(true);
     setLoadingProducts(true);
     try {
-      const [categoriesRes, edgeProductsData] = await Promise.all([
+      const [marketCategoriesRes, categoriesRes, edgeProductsData] = await Promise.all([
+        // Categories admins create, each with its sub-categories.
+        fetch(`${API_BASE}/api/seller-product-categories/market`).catch(() => null),
         fetch(`${API_BASE}/api/upload/categories?type=product`),
         fetchEdgeProducts({ limit: 100 }).catch(async () => {
           const fallback = await fetch(`${API_BASE}/api/marketPage/products`);
@@ -265,14 +287,30 @@ export default function MarketWithCategoryProducts() {
 
       const productsData = edgeProductsData || { products: [] };
 
-      const normalizedCategories = Array.isArray(categoriesData.uploadCategories)
-        ? categoriesData.uploadCategories.map((cat: any) => ({
-            id: String(cat.id),
+      const marketData = marketCategoriesRes?.ok ? await marketCategoriesRes.json() : { categories: [] };
+      const adminCategories: MarketProductCat[] = Array.isArray(marketData.categories)
+        ? marketData.categories.map((cat: any) => ({
+            id: `c${cat.id}`,
             name: cat.name,
-            description: cat.description || '',
-            image_url: cat.image_url || '',
+            description: '',
+            subcategories: Array.isArray(cat.subcategories)
+              ? cat.subcategories.map((sub: any) => ({ id: String(sub.id), name: sub.name }))
+              : [],
           }))
         : [];
+      // Without admin categories, fall back to the flat list of upload categories.
+      const normalizedCategories: MarketProductCat[] = adminCategories.length > 0
+        ? adminCategories
+        : Array.isArray(categoriesData.uploadCategories)
+          ? categoriesData.uploadCategories.map((cat: any) => ({
+              id: String(cat.id),
+              name: cat.name,
+              description: cat.description || '',
+              image_url: cat.image_url || '',
+              subcategories: [{ id: String(cat.id), name: cat.name }],
+              flat: true,
+            }))
+          : [];
 
       const normalizedProducts = Array.isArray(productsData.products)
         ? productsData.products.map((product: any) => ({
@@ -298,17 +336,18 @@ export default function MarketWithCategoryProducts() {
       setCategories(normalizedCategories);
       setProducts(normalizedProducts);
 
+      // ?categoryId= is an upload category id (links from product pages): open its category.
       const initialCategoryId = categoryIdFromQuery || preSelectedCategoryId;
-      if (initialCategoryId) {
-        const matchedCat = normalizedCategories.find((cat: MarketProductCat) => String(cat.id) === String(initialCategoryId));
-        setSelectedCategory(matchedCat || null);
-      } else {
-        setSelectedCategory(null);
-      }
+      const matchedCat = initialCategoryId
+        ? normalizedCategories.find((cat) => cat.id === String(initialCategoryId) || cat.subcategories.some((sub) => sub.id === String(initialCategoryId)))
+        : undefined;
+      setSelectedCategory(matchedCat || null);
+      setSelectedSubcategoryId(matchedCat && !matchedCat.flat && matchedCat.id !== String(initialCategoryId) ? String(initialCategoryId) : null);
     } catch {
       setCategories([]);
       setProducts([]);
       setSelectedCategory(null);
+      setSelectedSubcategoryId(null);
     } finally {
       setLoadingCats(false);
       setLoadingProducts(false);
@@ -342,12 +381,22 @@ export default function MarketWithCategoryProducts() {
 
   const handleCategorySelect = (cat: MarketProductCat | null) => {
     setSelectedCategory(cat);
+    setSelectedSubcategoryId(null);
     setShowMobileSidebar(false);
     setShowFilters(false);
   };
 
+  const handleSubcategorySelect = (subId: string | null) => {
+    setSelectedSubcategoryId(subId);
+    setShowMobileSidebar(false);
+  };
+
+  // The sub-category sidebar appears once a category (from admins) is chosen.
+  const showSubcategories = !!selectedCategory && !selectedCategory.flat;
+
   const clearFilters = () => {
     setSelectedCategory(null);
+    setSelectedSubcategoryId(null);
     setSearchQuery("");
     setSortBy('popular');
     setConditionFilter('all');
@@ -449,6 +498,7 @@ export default function MarketWithCategoryProducts() {
             const catId = e.target.value;
             const cat = categories.find(c => String(c.id) === catId);
             setSelectedCategory(cat || null);
+            setSelectedSubcategoryId(null);
           }}
           className={`px-3 py-2 text-xs sm:text-sm rounded-lg border outline-none cursor-pointer ${
             darkMode
@@ -540,6 +590,60 @@ export default function MarketWithCategoryProducts() {
     </div>
   );
 
+  const subButtonClass = (active: boolean) =>
+    `w-full flex items-center justify-between gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors ${
+      active
+        ? 'bg-[#E5252A] text-white font-bold'
+        : darkMode
+          ? 'text-gray-300 hover:bg-zinc-800 hover:text-white'
+          : 'text-[#151515] hover:bg-[#F5F5F5]'
+    }`;
+
+  // Sub-categories of the chosen category (left sidebar on large screens)
+  const SubcategoryList = () => selectedCategory && (
+    <div className="space-y-1">
+      <button onClick={() => handleSubcategorySelect(null)} className={subButtonClass(!selectedSubcategoryId)}>
+        <span>All {selectedCategory.name}</span>
+        <span className={`text-[11px] ${!selectedSubcategoryId ? 'text-white/90' : 'text-gray-400'}`}>{categoryCounts[selectedCategory.id] || 0}</span>
+      </button>
+      {selectedCategory.subcategories.map((sub) => {
+        const active = selectedSubcategoryId === sub.id;
+        return (
+          <button key={sub.id} onClick={() => handleSubcategorySelect(sub.id)} className={subButtonClass(active)}>
+            <span>{sub.name}</span>
+            <span className={`text-[11px] ${active ? 'text-white/90' : 'text-gray-400'}`}>{subcategoryCounts[sub.id] || 0}</span>
+          </button>
+        );
+      })}
+      {selectedCategory.subcategories.length === 0 && (
+        <p className={`px-3 py-2 text-xs ${darkMode ? 'text-gray-500' : 'text-[#666666]'}`}>No sub-categories yet.</p>
+      )}
+    </div>
+  );
+
+  // Phones: sub-categories as a scrolling chip row
+  const SubcategoryChips = () => selectedCategory && (
+    <div className="lg:hidden -mt-3 mb-5 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {[{ id: null as string | null, name: `All ${selectedCategory.name}` }, ...selectedCategory.subcategories].map((sub) => {
+        const active = selectedSubcategoryId === sub.id;
+        return (
+          <button
+            key={sub.id ?? 'all'}
+            onClick={() => handleSubcategorySelect(sub.id)}
+            className={`shrink-0 px-3 py-1 text-[11px] font-semibold rounded-full border transition-all ${
+              active
+                ? 'bg-[#E5252A]/10 border-[#E5252A] text-[#E5252A]'
+                : darkMode ? 'bg-zinc-900 border-zinc-800 text-gray-300' : 'bg-white border-gray-200 text-[#151515]'
+            }`}
+          >
+            {sub.name}
+            {sub.id && <span className="ml-1 text-gray-400">({subcategoryCounts[sub.id] || 0})</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   // Mobile Overlay
   const MobileOverlay = () => (
     showMobileSidebar && (
@@ -619,42 +723,59 @@ export default function MarketWithCategoryProducts() {
         {/* Category Chips */}
         <CategoryChips />
 
-        {/* Products Grid */}
-        {loadingProducts ? (
-          <div className="py-20">
-            <LoadingSpinner size="lg" message="Loading products..." variant="dots" />
+        {showSubcategories && <SubcategoryChips />}
+
+        <div className={showSubcategories ? 'lg:flex lg:items-start lg:gap-6' : ''}>
+          {showSubcategories && selectedCategory && (
+            <aside className={`hidden lg:block w-60 shrink-0 sticky top-24 rounded-xl border p-3 ${
+              darkMode ? 'bg-zinc-900/80 border-zinc-800' : 'bg-white border-[#E5E5E5]'
+            }`}>
+              <h2 className={`px-3 pt-1 pb-2 text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-gray-400' : 'text-[#666666]'}`}>
+                {selectedCategory.name}
+              </h2>
+              <SubcategoryList />
+            </aside>
+          )}
+
+          <div className="flex-1 min-w-0">
+            {/* Products Grid */}
+            {loadingProducts ? (
+              <div className="py-20">
+                <LoadingSpinner size="lg" message="Loading products..." variant="dots" />
+              </div>
+            ) : filteredAndSortedProducts.length === 0 ? (
+              <div className="text-center py-20 bg-gray-50 dark:bg-zinc-900/50 rounded-2xl border border-gray-100 dark:border-zinc-800 p-8 my-6">
+                <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center shadow-sm">
+                  <Search className="w-6 h-6 text-[#E5252A]" />
+                </div>
+                <h3 className={`text-base font-bold mb-1 ${darkMode ? 'text-white' : 'text-[#151515]'}`}>
+                  No products found
+                </h3>
+                <p className={`text-xs sm:text-sm max-w-sm mx-auto ${darkMode ? 'text-gray-400' : 'text-[#666666]'}`}>
+                  Try relaxing your category selection or search keywords to see more items.
+                </p>
+                <button
+                  onClick={clearFilters}
+                  className="mt-5 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-[#E5252A] hover:bg-[#C81E23] rounded-lg shadow-sm transition-all"
+                >
+                  Reset All Filters
+                </button>
+              </div>
+            ) : (
+              <div className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 ${showSubcategories ? 'lg:grid-cols-4' : 'lg:grid-cols-5'} gap-3`}>
+                {filteredAndSortedProducts.map((product) => (
+                  <MarketProductCard
+                    key={product.id}
+                    product={product}
+                    darkMode={darkMode}
+                    onOpen={openModal}
+                    onView={(id) => navigate(`/product/${id}`)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        ) : filteredAndSortedProducts.length === 0 ? (
-          <div className="text-center py-20 bg-gray-50 dark:bg-zinc-900/50 rounded-2xl border border-gray-100 dark:border-zinc-800 p-8 my-6">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center shadow-sm">
-              <Search className="w-6 h-6 text-[#E5252A]" />
-            </div>
-            <h3 className={`text-base font-bold mb-1 ${darkMode ? 'text-white' : 'text-[#151515]'}`}>
-              No products found
-            </h3>
-            <p className={`text-xs sm:text-sm max-w-sm mx-auto ${darkMode ? 'text-gray-400' : 'text-[#666666]'}`}>
-              Try relaxing your category selection or search keywords to see more items.
-            </p>
-            <button
-              onClick={clearFilters}
-              className="mt-5 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-[#E5252A] hover:bg-[#C81E23] rounded-lg shadow-sm transition-all"
-            >
-              Reset All Filters
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-5 gap-3">
-            {filteredAndSortedProducts.map((product) => (
-              <MarketProductCard
-                key={product.id}
-                product={product}
-                darkMode={darkMode}
-                onOpen={openModal}
-                onView={(id) => navigate(`/product/${id}`)}
-              />
-            ))}
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Mobile Sidebar */}
@@ -679,16 +800,22 @@ export default function MarketWithCategoryProducts() {
                 All Products ({products.length})
               </button>
               {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => handleCategorySelect(cat)}
-                  className={`w-full text-left px-3 py-2 text-sm font-bold transition-colors rounded-lg ${selectedCategory?.id === cat.id
-                      ? 'bg-red-600 text-white'
-                      : darkMode ? 'text-white hover:bg-red-600' : 'text-black hover:bg-red-600 hover:text-white'
-                    }`}
-                >
-                  {cat.name} ({categoryCounts[cat.id] || 0})
-                </button>
+                <div key={cat.id}>
+                  <button
+                    onClick={() => handleCategorySelect(cat)}
+                    className={`w-full text-left px-3 py-2 text-sm font-bold transition-colors rounded-lg ${selectedCategory?.id === cat.id
+                        ? 'bg-red-600 text-white'
+                        : darkMode ? 'text-white hover:bg-red-600' : 'text-black hover:bg-red-600 hover:text-white'
+                      }`}
+                  >
+                    {cat.name} ({categoryCounts[cat.id] || 0})
+                  </button>
+                  {selectedCategory?.id === cat.id && showSubcategories && (
+                    <div className="ml-3 mt-1 mb-2 pl-2 border-l border-gray-200 dark:border-zinc-800">
+                      <SubcategoryList />
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           </div>

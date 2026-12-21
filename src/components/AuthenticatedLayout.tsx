@@ -18,7 +18,7 @@ export default function AuthenticatedLayout() {
     if (path === '/dashboard/account') return <User className="w-4 h-4" />;
     if (path === '/dashboard/seller') return <Store className="w-4 h-4" />;
     if (path === '/dashboard/provider') return <Briefcase className="w-4 h-4" />;
-    if (path === '/dashboard/orders') return <ShoppingBag className="w-4 h-4" />;
+    if (path === '/dashboard/orders' || path === '/orders') return <ShoppingBag className="w-4 h-4" />;
     if (path === '/dashboard/messages') return <MessageCircle className="w-4 h-4" />;
     if (path === '/dashboard/upgrade') return <TrendingUp className="w-4 h-4" />;
     if (path === '/dashboard/agent') return <ShieldCheck className="w-4 h-4" />;
@@ -40,16 +40,28 @@ export default function AuthenticatedLayout() {
     { path: '/dashboard/seller', label: 'Seller Area', roles: ['seller'], icon: <Store className="w-4 h-4" /> },
     { path: '/dashboard/provider', label: 'Service Provider', roles: ['service_provider'], icon: <Briefcase className="w-4 h-4" /> },
     { path: '/dashboard/agent', label: 'Agent Area', roles: ['agent'], icon: <ShieldCheck className="w-4 h-4" /> },
+    // Agents are customers: their own purchases, not a business's client orders.
+    { path: '/orders', label: 'My Orders', roles: ['agent_customer'] },
     { path: '/dashboard/account', label: 'Account', roles: ['all'] },
     { path: '/dashboard/orders', label: 'Client Orders', roles: ['all'] },
     { path: '/dashboard/messages', label: 'Messages', roles: ['all'] },
     { path: '/dashboard/upgrade', label: 'Upgrade', roles: ['all'] },
   ];
 
-  const isAgent = roles.includes('agent');
+  // Older agent-portal sign-ins (role 'agent' only) have no HafiConnect account behind them,
+  // so they only get the agent area. Accounts that are also agents see everything they have.
+  const isAgentOnly = roles.includes('agent') && roles.every((r: string) => r === 'agent');
+  // An agent who doesn't also sell or offer services is treated as a customer: no Overview,
+  // Client Orders or Upgrade (those are for sellers and providers). Account stays, so they can
+  // add the Seller or Service Provider role there.
+  const isAgentCustomer = roles.includes('agent') && !roles.some((r: string) => ['seller', 'service_provider', 'admin'].includes(r));
+  const AGENT_CUSTOMER_PATHS = ['/dashboard/agent', '/orders', '/dashboard/account', '/dashboard/messages'];
   const allNavItems = navItems.filter(item => {
-    if (isAgent) {
+    if (isAgentOnly) {
       return item.roles.includes('agent');
+    }
+    if (isAgentCustomer) {
+      return AGENT_CUSTOMER_PATHS.includes(item.path);
     }
     return item.roles.some(role => role === 'all' || roles.includes(role));
   });

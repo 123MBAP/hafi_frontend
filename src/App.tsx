@@ -57,8 +57,6 @@ const ProviderOrdersPage = lazy(() => import("./pages/ProviderOrdersPage"));
 const RealEstatePage = lazy(() => import("./pages/RealEstatePage"));
 const Register = lazy(() => import("./pages/Register"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const AgentLogin = lazy(() => import("./pages/AgentLogin"));
-const AgentRegister = lazy(() => import("./pages/AgentRegister"));
 const AgentDashboard = lazy(() => import("./pages/AgentDashboard"));
 const RwandaLocationSelector = lazy(() => import("./pages/RwandaLocationSelector"));
 const Search = lazy(() => import("./pages/Search"));
@@ -187,8 +185,9 @@ const App: React.FC = () => {
                   <Route path="/reset-password" element={<ResetPassword />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/register" element={<Register />} />
-                  <Route path="/agent/login" element={<AgentLogin />} />
-                  <Route path="/agent/register" element={<AgentRegister />} />
+                  {/* Agents now sign up and sign in with a normal HafiConnect account. */}
+                  <Route path="/agent/login" element={<Navigate to="/login" replace />} />
+                  <Route path="/agent/register" element={<Navigate to="/register?as=agent" replace />} />
                   <Route path="/services" element={<Services />} />
                   <Route path="/about-haficonnect" element={<About />} />
                   <Route path="/contact" element={<Contact />} />

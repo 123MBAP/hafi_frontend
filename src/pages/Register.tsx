@@ -19,15 +19,9 @@ import { cachedFetch } from '../utils/cachedFetch';
 import { getNavigationPath } from '../utils/navigationUtils';
 import EmailVerification from './onboarding/EmailVerification';
 import {
-  AGENT_ACTIVITY_OPTIONS,
-  AGENT_TYPE_OPTIONS,
-  BUSINESS_ROLE_OPTIONS,
-  OTHER_SPECIALIZED,
   PASSWORD_RULES,
-  PRODUCT_CATEGORY_OPTIONS,
+  type SellerCategory,
   PROVIDER_TYPE_OPTIONS,
-  PUBLISHER_TYPE_OPTIONS,
-  SELLER_ENTITY_OPTIONS,
   buildSteps,
   clearDraft,
   clearTicket,
@@ -47,7 +41,7 @@ import {
   type StepId,
 } from './onboarding/onboardingModel';
 import { ChoiceCard, FieldError, Notice, PasswordField, PrimaryButton, Progress, SecondaryButton, StepHeading, TextField, useTone } from './onboarding/OnboardingUI';
-import { AgentStep, PropertyStep, SellerStep, ServicesStep, type ServiceItem, type ShopType } from './onboarding/RoleSteps';
+import { SellerStep, ServicesStep, type ServiceItem } from './onboarding/RoleSteps';
 
 const ACTIVITY_OPTIONS: { value: Capability; title: string; description: string; icon: ReactNode }[] = [
   { value: 'customer', title: 'Find Products and Services', description: 'Discover products, find trusted service providers, and connect with businesses.', icon: <ShoppingBag className="w-5 h-5" /> },
@@ -76,7 +70,15 @@ export default function RegisterPage() {
 
   // ---- answers ----------------------------------------------------------------
   const restored = useMemo(() => (isLoggedIn ? null : loadDraft()), [isLoggedIn]);
-  const [draft, setDraft] = useState<Draft>(() => restored?.draft ?? emptyDraft());
+  const [draft, setDraft] = useState<Draft>(() => {
+    const base = restored?.draft ?? emptyDraft();
+    // /register?as=agent (the old agent sign-up links) starts with that activity chosen.
+    const preset = new URLSearchParams(routerLocation.search).get('as');
+    if (!isLoggedIn && preset && ACTIVITY_OPTIONS.some((a) => a.value === preset) && !base.capabilities.includes(preset as Capability)) {
+      return { ...base, capabilities: [...base.capabilities, preset as Capability] };
+    }
+    return base;
+  });
   const [stepId, setStepId] = useState<StepId>(() => restored?.step ?? 'activities');
   const [resumed, setResumed] = useState(Boolean(restored && restored.step !== 'activities'));
   const [ticket, setTicket] = useState<string | null>(() => (restored ? loadTicket(restored.draft.email) : null));
@@ -89,17 +91,28 @@ export default function RegisterPage() {
   const [completed, setCompleted] = useState<Completed | null>(null);
 
   // ---- reference data -------------------------------------------------------
-  const [shopTypes, setShopTypes] = useState<ShopType[]>([]);
-  const [shopTypesLoading, setShopTypesLoading] = useState(true);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
+  const [sellerCategories, setSellerCategories] = useState<SellerCategory[]>([]);
+  const [sellerCategoriesLoading, setSellerCategoriesLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/shopping-types`)
-      .then((r) => r.json())
-      .then((data) => setShopTypes(Array.isArray(data) ? data : data.shopping_types || []))
-      .catch(() => setShopTypes([]))
-      .finally(() => setShopTypesLoading(false));
+    // Seller product categories are managed by admins.
+    fetch(`${API_BASE}/api/seller-product-categories`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => {
+        const list: SellerCategory[] = Array.isArray(data?.categories) ? data.categories : [];
+        setSellerCategories(list);
+        // Drop choices from a saved draft that are no longer offered.
+        const keys = new Set(list.map((c) => c.key));
+        setDraft((d) =>
+          d.seller.productCategories.every((k) => keys.has(k))
+            ? d
+            : { ...d, seller: { ...d.seller, productCategories: d.seller.productCategories.filter((k) => keys.has(k)) } }
+        );
+      })
+      .catch(() => setSellerCategories([]))
+      .finally(() => setSellerCategoriesLoading(false));
     cachedFetch<any>(`${API_BASE}/api/services`)
       .then((data) => {
         const list: any[] = Array.isArray(data) ? data : data?.services || [];
@@ -147,7 +160,7 @@ export default function RegisterPage() {
   const update = useCallback(<K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setErrors((e) => {
-      const prefix = key === 'serviceProvider' || key === 'propertyPublisher' || key === 'agent' || key === 'seller' ? `${String(key)}.` : String(key);
+      const prefix = key === 'serviceProvider' || key === 'seller' ? `${String(key)}.` : String(key);
       return Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith(prefix)));
     });
   }, []);
@@ -379,13 +392,9 @@ export default function RegisterPage() {
       </div>
     );
   } else if (currentStep === 'seller') {
-    body = <SellerStep value={draft.seller} onChange={(v) => update('seller', v)} errors={errors} shopTypes={shopTypes} shopTypesLoading={shopTypesLoading} ownerName={draft.name || authUser?.name || ''} />;
+    body = <SellerStep value={draft.seller} onChange={(v) => update('seller', v)} errors={errors} categories={sellerCategories} categoriesLoading={sellerCategoriesLoading} />;
   } else if (currentStep === 'services') {
     body = <ServicesStep value={draft.serviceProvider} onChange={(v) => update('serviceProvider', v)} errors={errors} services={services} servicesLoading={servicesLoading} ownerName={draft.name || authUser?.name || ''} />;
-  } else if (currentStep === 'property') {
-    body = <PropertyStep value={draft.propertyPublisher} onChange={(v) => update('propertyPublisher', v)} errors={errors} />;
-  } else if (currentStep === 'agent') {
-    body = <AgentStep value={draft.agent} onChange={(v) => update('agent', v)} errors={errors} />;
   } else if (currentStep === 'security') {
     body = (
       <div>
@@ -432,8 +441,8 @@ export default function RegisterPage() {
         draft={draft}
         mode={mode}
         email={mode === 'google' ? googleSession?.email || '' : draft.email}
-        shopTypes={shopTypes}
         services={services}
+        sellerCategories={sellerCategories}
         onEdit={goTo}
         steps={steps}
         errors={errors}
@@ -523,12 +532,12 @@ export default function RegisterPage() {
 }
 
 // ---------------------------------------------------------------------------
-function Review({ draft, mode, email, shopTypes, services, onEdit, steps, errors, onAcceptTerms }: {
+function Review({ draft, mode, email, services, sellerCategories, onEdit, steps, errors, onAcceptTerms }: {
   draft: Draft;
   mode: Mode;
   email: string;
-  shopTypes: ShopType[];
   services: ServiceItem[];
+  sellerCategories: SellerCategory[];
   onEdit: (s: StepId) => void;
   steps: StepId[];
   errors: Errors;
@@ -537,9 +546,6 @@ function Review({ draft, mode, email, shopTypes, services, onEdit, steps, errors
   const t = useTone();
   const s = draft.seller;
   const sp = draft.serviceProvider;
-  const pp = draft.propertyPublisher;
-  const ag = draft.agent;
-  const shopName = shopTypes.find((x) => String(x.id) === s.shopCategory)?.name;
   const serviceTitles = sp.serviceIds.map((id) => services.find((x) => x.id === id)?.title).filter(Boolean);
 
   const sections: { step: StepId; title: string; rows: [string, string | undefined | false][] }[] = [
@@ -553,20 +559,14 @@ function Review({ draft, mode, email, shopTypes, services, onEdit, steps, errors
     sections.push({
       step: 'seller',
       title: 'Selling',
-      rows:
-        s.sellerType === 'specialized'
-          ? [
-              ['Seller type', 'Specialized shop'],
-              ['Shop type', s.shopCategory === OTHER_SPECIALIZED ? `${s.otherShopCategory} (to be reviewed)` : shopName],
-              ['Shop name', s.shopName],
-              ['Your role', s.businessRole && labelOf(BUSINESS_ROLE_OPTIONS, s.businessRole)],
-            ]
-          : [
-              ['Seller type', 'General products seller'],
-              ['Selling as', labelOf(SELLER_ENTITY_OPTIONS, s.entityType)],
-              ['Business name', s.businessName],
-              ['Products', s.productCategories.map((c) => (c === 'other' ? s.otherProductCategory || 'Other' : labelOf(PRODUCT_CATEGORY_OPTIONS, c))).join(', ')],
-            ],
+      rows: [
+        ['Products', s.productCategories
+          .map((c) => {
+            const name = sellerCategories.find((x) => x.key === c)?.name ?? c;
+            return c === 'other' && s.otherProductCategory.trim() ? `${name} (${s.otherProductCategory.trim()})` : name;
+          })
+          .join(', ')],
+      ],
     });
   }
   if (steps.includes('services')) {
@@ -582,27 +582,18 @@ function Review({ draft, mode, email, shopTypes, services, onEdit, steps, errors
       ],
     });
   }
-  if (steps.includes('property')) {
+  if (draft.capabilities.includes('property_publisher')) {
     sections.push({
-      step: 'property',
+      step: 'activities',
       title: 'Real estate',
-      rows: [
-        ['Publishing as', labelOf(PUBLISHER_TYPE_OPTIONS, pp.publisherType)],
-        ['Agency name', pp.agencyName],
-        ['Verification', pp.publisherType === 'owner' ? 'Checked when you publish a property' : 'Not verified yet'],
-      ],
+      rows: [['Publishing properties', 'Ready as soon as you finish']],
     });
   }
-  if (steps.includes('agent')) {
+  if (draft.capabilities.includes('agent')) {
     sections.push({
-      step: 'agent',
-      title: 'Agent application',
-      rows: [
-        ['Activities', ag.activities.map((a) => (a === 'other' ? ag.otherActivity || 'Other' : labelOf(AGENT_ACTIVITY_OPTIONS, a))).join(', ')],
-        ['You are', labelOf(AGENT_TYPE_OPTIONS, ag.agentType)],
-        ['Agency', ag.agencyName],
-        ['Approval', 'Reviewed by HafiConnect after you submit'],
-      ],
+      step: 'activities',
+      title: 'HafiConnect Agent',
+      rows: [['Agent dashboard', 'Ready as soon as you finish']],
     });
   }
 

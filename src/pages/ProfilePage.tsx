@@ -60,6 +60,8 @@ type Profile = {
   bio?: string | null;
   operating_areas?: string[];
   specializations?: string[];
+  has_password?: boolean;
+  has_google?: boolean;
 };
 
 const allowedRoles = ["customer", "seller", "service_provider"];
@@ -501,7 +503,7 @@ export default function ProfilePage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          oldPassword,
+          ...(profile?.has_password === false ? {} : { oldPassword }),
           newPassword,
           confirmNewPassword,
         }),
@@ -510,7 +512,8 @@ export default function ProfilePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
 
-      notify("Password updated successfully");
+      notify(data.message || "Password updated successfully");
+      setProfile(prev => prev ? { ...prev, has_password: true } : prev);
       setShowPasswordForm(false);
       setOldPassword("");
       setNewPassword("");
@@ -1478,17 +1481,25 @@ export default function ProfilePage() {
               </h2>
             </div>
 
+            {profile?.has_password === false && (
+              <p className="text-xs leading-relaxed text-gray-500 mb-3">
+                You sign in with Google. Set a password to also sign in with your email and password.
+              </p>
+            )}
+
             {showPasswordForm ? (
               <div className="space-y-3">
-                <div>
-                  <input
-                    type="password"
-                    placeholder="CURRENT PASSWORD"
-                    value={oldPassword}
-                    onChange={e => setOldPassword(e.target.value)}
-                    className={`px-3 py-2 text-sm border focus:outline-none w-full rounded-lg ${inputBg}`}
-                  />
-                </div>
+                {profile?.has_password !== false && (
+                  <div>
+                    <input
+                      type="password"
+                      placeholder="CURRENT PASSWORD"
+                      value={oldPassword}
+                      onChange={e => setOldPassword(e.target.value)}
+                      className={`px-3 py-2 text-sm border focus:outline-none w-full rounded-lg ${inputBg}`}
+                    />
+                  </div>
+                )}
                 <div>
                   <input
                     type="password"
@@ -1533,7 +1544,7 @@ export default function ProfilePage() {
                 onClick={() => setShowPasswordForm(true)}
                 className="w-full bg-brand-red hover:bg-red-700 text-white text-xs font-semibold uppercase tracking-wider py-2.5 rounded-lg transition-colors"
               >
-                Change Password
+                {profile?.has_password === false ? "Set Password" : "Change Password"}
               </button>
             )}
           </div>

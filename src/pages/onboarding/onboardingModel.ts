@@ -10,21 +10,12 @@ export type StepId =
   | 'email'
   | 'seller'
   | 'services'
-  | 'property'
-  | 'agent'
   | 'security'
   | 'review';
 
 export interface SellerAnswers {
-  sellerType: '' | 'specialized' | 'general';
-  shopCategory: string;
-  otherShopCategory: string;
-  shopName: string;
-  businessRole: string;
-  entityType: string;
   productCategories: string[];
   otherProductCategory: string;
-  businessName: string;
 }
 export interface ServiceAnswers {
   providerType: string;
@@ -35,19 +26,6 @@ export interface ServiceAnswers {
   otherService: string;
   credentials: string[];
 }
-export interface PropertyAnswers {
-  publisherType: string;
-  agencyName: string;
-  otherDescription: string;
-  credentials: string[];
-}
-export interface AgentAnswers {
-  activities: string[];
-  otherActivity: string;
-  agentType: string;
-  agencyName: string;
-  credentials: string[];
-}
 export interface Draft {
   capabilities: Capability[];
   name: string;
@@ -55,8 +33,6 @@ export interface Draft {
   email: string;
   seller: SellerAnswers;
   serviceProvider: ServiceAnswers;
-  propertyPublisher: PropertyAnswers;
-  agent: AgentAnswers;
   acceptTerms: boolean;
 }
 
@@ -66,15 +42,8 @@ export const emptyDraft = (): Draft => ({
   phone: '',
   email: '',
   seller: {
-    sellerType: '',
-    shopCategory: '',
-    otherShopCategory: '',
-    shopName: '',
-    businessRole: '',
-    entityType: '',
     productCategories: [],
     otherProductCategory: '',
-    businessName: '',
   },
   serviceProvider: {
     providerType: '',
@@ -85,34 +54,16 @@ export const emptyDraft = (): Draft => ({
     otherService: '',
     credentials: [],
   },
-  propertyPublisher: { publisherType: '', agencyName: '', otherDescription: '', credentials: [] },
-  agent: { activities: [], otherActivity: '', agentType: '', agencyName: '', credentials: [] },
   acceptTerms: false,
 });
 
 export type Option = { value: string; label: string; description?: string };
 
-export const SELLER_ENTITY_OPTIONS: Option[] = [
-  { value: 'individual', label: 'Individual seller', description: 'You sell your own items.' },
-  { value: 'business', label: 'Business', description: 'A registered business or company.' },
-  { value: 'informal_business', label: 'Small or informal business', description: 'A small trade that is not formally registered.' },
-];
-export const BUSINESS_ROLE_OPTIONS: Option[] = [
-  { value: 'owner', label: 'Owner' },
-  { value: 'manager', label: 'Manager' },
-  { value: 'staff', label: 'Staff member' },
-];
-export const PRODUCT_CATEGORY_OPTIONS: Option[] = [
-  { value: 'phones_laptops', label: 'Phones and laptops' },
-  { value: 'electronics', label: 'Electronics and accessories' },
-  { value: 'clothing_fashion', label: 'Clothing and fashion' },
-  { value: 'shoes', label: 'Shoes' },
-  { value: 'home_furniture', label: 'Home and furniture' },
-  { value: 'food_agriculture', label: 'Food and agricultural products' },
-  { value: 'beauty_personal_care', label: 'Beauty and personal care' },
-  { value: 'vehicles_automotive', label: 'Vehicles and automotive products' },
-  { value: 'other', label: 'Other products' },
-];
+/** A seller product category as the API returns it (admins manage the list). */
+export type SellerCategory = { key: string; name: string; subcategories: string[] };
+/** Choice options: the sub-categories describe what each category includes. */
+export const categoryOptions = (list: SellerCategory[]): Option[] =>
+  list.map((c) => ({ value: c.key, label: c.name, description: c.subcategories.join(' · ') || undefined }));
 export const PROVIDER_TYPE_OPTIONS: Option[] = [
   { value: 'independent', label: 'Independent professional', description: 'You work for yourself.' },
   { value: 'registered_business', label: 'Registered business', description: 'A company with a registered name.' },
@@ -125,35 +76,6 @@ export const PROVIDER_CREDENTIAL_OPTIONS: Option[] = [
   { value: 'portfolio', label: 'Portfolio or examples of previous work' },
   { value: 'other', label: 'Other supporting documents' },
 ];
-export const PUBLISHER_TYPE_OPTIONS: Option[] = [
-  { value: 'owner', label: 'I am a property owner', description: 'You publish properties you own.' },
-  { value: 'real_estate_agent', label: 'I am a real estate agent', description: 'You publish properties for clients.' },
-  { value: 'real_estate_business', label: 'I represent a real estate business', description: 'An agency or property company.' },
-  { value: 'other', label: 'Other property publisher' },
-];
-export const PUBLISHER_CREDENTIAL_OPTIONS: Option[] = [
-  { value: 'business_registration', label: 'Business registration documents' },
-  { value: 'agent_credentials', label: 'Real estate agent credentials' },
-  { value: 'authorization_letters', label: 'Letters authorizing me to list for owners' },
-];
-export const AGENT_ACTIVITY_OPTIONS: Option[] = [
-  { value: 'connect_buyers_sellers', label: 'Connect buyers with sellers' },
-  { value: 'connect_customers_providers', label: 'Connect customers with service providers' },
-  { value: 'real_estate', label: 'Help people discover real estate opportunities' },
-  { value: 'promote_businesses', label: 'Promote businesses and opportunities' },
-  { value: 'other', label: 'Something else' },
-];
-export const AGENT_TYPE_OPTIONS: Option[] = [
-  { value: 'independent', label: 'Independent agent' },
-  { value: 'agency_representative', label: 'Business or agency representative' },
-  { value: 'other', label: 'Other' },
-];
-export const AGENT_CREDENTIAL_OPTIONS: Option[] = [
-  { value: 'national_id', label: 'National ID or passport' },
-  { value: 'business_registration', label: 'Business registration' },
-  { value: 'references', label: 'References from people I have worked with' },
-];
-export const OTHER_SPECIALIZED = 'other_specialized';
 
 export const labelOf = (options: Option[], value: string) => options.find((o) => o.value === value)?.label ?? value;
 
@@ -166,8 +88,7 @@ export function buildSteps(mode: Mode, caps: Capability[]): StepId[] {
   if (mode === 'email') steps.push('email');
   if (caps.includes('seller')) steps.push('seller');
   if (caps.includes('service_provider')) steps.push('services');
-  if (caps.includes('property_publisher')) steps.push('property');
-  if (caps.includes('agent')) steps.push('agent');
+  // Real estate needs no sign-up questions: property details are asked when publishing.
   if (mode === 'email') steps.push('security');
   steps.push('review');
   return steps;
@@ -181,8 +102,7 @@ export function stepForField(field: string): StepId {
   if (field === 'password' || field === 'confirmPassword') return 'security';
   if (field.startsWith('seller.')) return 'seller';
   if (field.startsWith('serviceProvider.')) return 'services';
-  if (field.startsWith('propertyPublisher.')) return 'property';
-  if (field.startsWith('agent.')) return 'agent';
+  if (field.startsWith('propertyPublisher.')) return 'activities';
   return 'review';
 }
 
@@ -227,22 +147,7 @@ export function validateStep(
       break;
     case 'seller': {
       const s = d.seller;
-      if (!s.sellerType) e['seller.sellerType'] = 'Choose the type of seller you are.';
-      if (s.sellerType === 'specialized') {
-        if (!s.shopCategory) e['seller.shopCategory'] = 'Choose the type of shop you operate.';
-        if (s.shopCategory === OTHER_SPECIALIZED && !s.otherShopCategory.trim()) {
-          e['seller.otherShopCategory'] = 'Tell us what kind of shop you run.';
-        }
-        if (!s.shopName.trim()) e['seller.shopName'] = 'Enter your shop or business name.';
-      }
-      if (s.sellerType === 'general') {
-        if (!s.entityType) e['seller.entityType'] = 'Tell us whether you sell as an individual or a business.';
-        if (s.entityType === 'business' && !s.businessName.trim()) e['seller.businessName'] = 'Enter your business name.';
-        if (s.productCategories.length === 0) e['seller.productCategories'] = 'Choose at least one type of product.';
-        if (s.productCategories.includes('other') && !s.otherProductCategory.trim()) {
-          e['seller.otherProductCategory'] = 'Describe the other products you sell.';
-        }
-      }
+      if (s.productCategories.length === 0) e['seller.productCategories'] = 'Choose at least one type of product.';
       break;
     }
     case 'services': {
@@ -256,27 +161,6 @@ export function validateStep(
       }
       if (p.serviceIds.length === 0) e['serviceProvider.serviceIds'] = 'Choose at least one service you provide.';
       if (p.includesOther && !p.otherService.trim()) e['serviceProvider.otherService'] = 'Describe your other services.';
-      break;
-    }
-    case 'property': {
-      const r = d.propertyPublisher;
-      if (!r.publisherType) e['propertyPublisher.publisherType'] = 'Tell us how you will publish properties.';
-      if (r.publisherType === 'real_estate_business' && !r.agencyName.trim()) {
-        e['propertyPublisher.agencyName'] = 'Enter your real estate business or agency name.';
-      }
-      if (r.publisherType === 'other' && !r.otherDescription.trim()) {
-        e['propertyPublisher.otherDescription'] = 'Describe how you publish properties.';
-      }
-      break;
-    }
-    case 'agent': {
-      const a = d.agent;
-      if (a.activities.length === 0) e['agent.activities'] = 'Choose at least one way you would like to work.';
-      if (a.activities.includes('other') && !a.otherActivity.trim()) e['agent.otherActivity'] = 'Describe the other activity.';
-      if (!a.agentType) e['agent.agentType'] = 'Tell us what best describes you.';
-      if (a.agentType === 'agency_representative' && !a.agencyName.trim()) {
-        e['agent.agencyName'] = 'Enter the agency or business you represent.';
-      }
       break;
     }
     case 'security':
@@ -299,25 +183,12 @@ export function toPayload(d: Draft) {
     phone: d.phone,
     acceptTerms: d.acceptTerms,
     seller: caps.includes('seller')
-      ? s.sellerType === 'specialized'
-        ? {
-            sellerType: s.sellerType,
-            shopCategory: s.shopCategory,
-            otherShopCategory: s.otherShopCategory,
-            shopName: s.shopName,
-            businessRole: s.businessRole || undefined,
-          }
-        : {
-            sellerType: s.sellerType,
-            entityType: s.entityType,
-            productCategories: s.productCategories,
-            otherProductCategory: s.otherProductCategory,
-            businessName: s.businessName,
-          }
+      ? {
+          productCategories: s.productCategories,
+          otherProductCategory: s.otherProductCategory,
+        }
       : undefined,
     serviceProvider: caps.includes('service_provider') ? d.serviceProvider : undefined,
-    propertyPublisher: caps.includes('property_publisher') ? d.propertyPublisher : undefined,
-    agent: caps.includes('agent') ? d.agent : undefined,
   };
 }
 
@@ -338,11 +209,13 @@ export function loadDraft(): { draft: Draft; step: StepId } | null {
     const draft: Draft = {
       ...base,
       ...saved.draft,
-      seller: { ...base.seller, ...saved.draft.seller },
+      seller: {
+        productCategories: saved.draft.seller?.productCategories ?? [],
+        otherProductCategory: saved.draft.seller?.otherProductCategory ?? '',
+      },
       serviceProvider: { ...base.serviceProvider, ...saved.draft.serviceProvider },
-      propertyPublisher: { ...base.propertyPublisher, ...saved.draft.propertyPublisher },
-      agent: { ...base.agent, ...saved.draft.agent },
     };
+    draft.seller.productCategories = Array.isArray(draft.seller.productCategories) ? draft.seller.productCategories : [];
     return { draft, step: saved.step || 'activities' };
   } catch {
     return null;

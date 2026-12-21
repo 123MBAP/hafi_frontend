@@ -2,6 +2,7 @@ import { notify } from '@/utils/notify';
 
 import NestedFeatureBuilder from '@/components/NestedFeatureBuilder';
 import AdminSubscriptionReports from '@/components/DashboardParts/AdminParts/AdminSubscriptionReports';
+import AdminSellerCategories from '@/components/DashboardParts/AdminParts/AdminSellerCategories';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import RichTextEditor from '@/components/ui/RichTextEditor';
 import { stripRichText } from '@/utils/richText';
@@ -39,6 +40,8 @@ import {
   X
 } from 'lucide-react';
 import { API_BASE } from '../api/apiClient';
+
+const HAFI_LOGO = 'https://res.cloudinary.com/vamxvage/image/upload/v1795690965/haficonnect_fuudvs.png';
 
 interface Service {
   id: string;
@@ -110,7 +113,7 @@ export default function AdminDashboard() {
 
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
-  const [activeTab, setActiveTab] = useState<'services' | 'categories' | 'uploadCategories' | 'dynamicFields' | 'phases' | 'shops' | 'agents' | 'users' | 'subscriptionReports'>('services');
+  const [activeTab, setActiveTab] = useState<'services' | 'categories' | 'uploadCategories' | 'dynamicFields' | 'phases' | 'shops' | 'agents' | 'users' | 'subscriptionReports' | 'sellerCategories'>('services');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Phase management state
@@ -1006,88 +1009,86 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className={`min-h-screen flex items-center justify-center ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+      <div className={`min-h-screen flex items-center justify-center ${darkMode ? 'bg-gray-950 text-white' : 'bg-gray-50 text-black'}`}>
         <div className="text-center">
+          <img src={HAFI_LOGO} alt="HafiConnect" className="h-10 w-auto mx-auto mb-6 object-contain" />
           <LoadingSpinner size="lg" message="Loading Admin Dashboard..." variant="dots" />
         </div>
       </div>
     );
   }
 
+  const adminTabs = [
+    { id: 'services', label: 'Services', icon: Package, onSelect: () => setActiveTab('services') },
+    { id: 'categories', label: 'Market', icon: ShoppingBag, onSelect: () => setActiveTab('categories') },
+    { id: 'uploadCategories', label: 'Upload Categories', icon: LayoutGrid, onSelect: () => setActiveTab('uploadCategories') },
+    { id: 'sellerCategories', label: 'Seller Categories', icon: Tag, onSelect: () => setActiveTab('sellerCategories') },
+    { id: 'phases', label: 'App Phases', icon: Layers, onSelect: () => { setActiveTab('phases'); setPhaseMsg(''); } },
+    { id: 'shops', label: 'Shops', icon: Store, onSelect: () => { setActiveTab('shops'); setMessage(''); } },
+    { id: 'agents', label: 'Agents', icon: Shield, onSelect: () => { setActiveTab('agents'); fetchAgents(); fetchWithdrawals(); fetchSettings(); } },
+    { id: 'users', label: 'Users', icon: Users, onSelect: () => { setActiveTab('users'); fetchUsers(); } },
+    { id: 'subscriptionReports', label: 'Reports', icon: BarChart3, onSelect: () => setActiveTab('subscriptionReports') },
+  ] as const;
+
   return (
-    <div className={`min-h-screen p-6 transition-colors duration-300 ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+    <div className={`min-h-screen px-4 py-6 sm:p-6 lg:p-8 transition-colors duration-300 ${darkMode ? 'bg-gray-950 text-white' : 'bg-gray-50 text-black'}`}>
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div
-          className={`border transition-all duration-300 mb-8 overflow-hidden ${
-            darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
-          } shadow-sm`}
-          style={{ borderRadius: '2px' }}
+        <section
+          className={`relative overflow-hidden rounded-3xl border shadow-sm mb-6 bg-gradient-to-b ${
+            darkMode ? 'from-gray-900 via-gray-900 to-gray-950 border-gray-800' : 'from-white via-white to-gray-50 border-gray-100'
+          }`}
         >
-          <div className="p-6">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="flex items-center space-x-4">
-                <div
-                  className={`p-3 border flex items-center justify-center ${
-                    darkMode ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-450' : 'bg-emerald-50 border-emerald-500/10 text-emerald-600'
-                  }`}
-                  style={{ borderRadius: '2px' }}
-                >
-                  <Settings className="w-6 h-6" />
-                </div>
-                <div>
-                  <h1 className={`text-2xl font-bold tracking-tighter uppercase ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                    Admin Dashboard
-                  </h1>
-                  <p className={`text-xs font-bold uppercase tracking-wider mt-1 ${darkMode ? 'text-gray-455' : 'text-gray-500'}`}>
-                    Manage services and product categories
-                  </p>
-                </div>
-              </div>
+          <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-red-600/10 blur-3xl" />
+          <div className="relative p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div className="min-w-0">
+              <img src={HAFI_LOGO} alt="HafiConnect" className="h-9 sm:h-10 w-auto object-contain mb-5" />
+              <p className="mb-2 text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-red-600 flex items-center gap-2">
+                <Settings className="w-4 h-4" />
+                Admin Console
+              </p>
+              <h1 className={`text-3xl sm:text-4xl font-black leading-tight tracking-tight ${darkMode ? 'text-white' : 'text-black'}`}>
+                Admin Dashboard
+              </h1>
+              <div className="mt-4 h-1 w-16 bg-red-600 rounded-full" />
+              <p className={`mt-4 text-sm sm:text-base ${darkMode ? 'text-gray-400' : 'text-black/70'}`}>
+                Manage services and product categories
+              </p>
+            </div>
 
-              <div className="flex flex-col sm:flex-row gap-3">
-                <button
-                  onClick={handleSubscriptions}
-                  className={`flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors border ${
-                    darkMode
-                      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-455 hover:bg-emerald-500/20'
-                      : 'bg-emerald-50 border-emerald-500/10 text-emerald-600 hover:bg-emerald-100/50'
-                  }`}
-                  style={{ borderRadius: '2px' }}
-                >
-                  <Database className="w-4 h-4" />
-                  <span>Subscription Plans</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => {
-                    localStorage.removeItem('token');
-                    navigate('/admin/login');
-                  }}
-                  className={`flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors border ${
-                    darkMode
-                      ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                      : 'bg-red-50 border-red-200 text-red-655 hover:bg-red-100/50'
-                  }`}
-                  style={{ borderRadius: '2px' }}
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Logout</span>
-                </button>
-              </div>
+            <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+              <button
+                onClick={handleSubscriptions}
+                className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-black text-white text-xs font-bold uppercase tracking-wider shadow-md transition-all hover:scale-105 active:scale-95"
+              >
+                <Database className="w-4 h-4" />
+                <span>Subscription Plans</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => {
+                  localStorage.removeItem('token');
+                  navigate('/admin/login');
+                }}
+                className={`flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 text-xs font-bold uppercase tracking-wider transition-all hover:border-red-600 hover:text-red-600 ${
+                  darkMode ? 'bg-gray-900 border-gray-700 text-white' : 'bg-white border-black text-black'
+                }`}
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Logout</span>
+              </button>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Message Alert */}
         {message && (
           <div
-            className={`mb-8 p-4 border transition-all duration-300 ${
+            className={`mb-6 p-4 rounded-xl border transition-all duration-300 ${
               message.startsWith('✅') || message.startsWith('🗑️')
-                ? darkMode ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-500/10 text-emerald-600'
-                : darkMode ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-red-50 border-red-200 text-red-655'
+                ? darkMode ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : darkMode ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-red-50 border-red-200 text-red-600'
             }`}
-            style={{ borderRadius: '2px' }}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
@@ -1100,8 +1101,7 @@ export default function AdminDashboard() {
               </div>
               <button
                 onClick={() => setMessage('')}
-                className="p-1 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                style={{ borderRadius: '2px' }}
+                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 aria-label="Close message"
               >
                 <X className="w-4 h-4" />
@@ -1112,155 +1112,44 @@ export default function AdminDashboard() {
 
         {/* Tab Navigation */}
         <div
-          className={`flex border p-1 mb-8 flex-wrap gap-1 ${
-            darkMode ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'
+          className={`flex p-1.5 mb-8 gap-1 overflow-x-auto rounded-2xl border shadow-sm ${
+            darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-100'
           }`}
-          style={{ borderRadius: '2px' }}
         >
-          <button
-            onClick={() => setActiveTab('services')}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'services'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-550 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <Package className="w-4 h-4" />
-            <span>Services</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('categories')}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'categories'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-555 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>Market</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('uploadCategories')}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'uploadCategories'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-555 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <LayoutGrid className="w-4 h-4" />
-            <span>Upload Categories</span>
-          </button>
-          <button
-            onClick={() => { setActiveTab('phases'); setPhaseMsg(''); }}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'phases'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-555 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <Layers className="w-4 h-4" />
-            <span>App Phases</span>
-          </button>
-          <button
-            onClick={() => { setActiveTab('shops'); setMessage(''); }}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'shops'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-555 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <Store className="w-4 h-4" />
-            <span>Shops</span>
-          </button>
-          <button
-            onClick={() => { setActiveTab('agents'); fetchAgents(); fetchWithdrawals(); fetchSettings(); }}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'agents'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-555 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <Shield className="w-4 h-4" />
-            <span>Agents</span>
-          </button>
-          <button
-            onClick={() => { setActiveTab('users'); fetchUsers(); }}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'users'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-555 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <Users className="w-4 h-4" />
-            <span>Users</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('subscriptionReports')}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-              activeTab === 'subscriptionReports'
-                ? darkMode
-                  ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
-                : darkMode
-                ? 'bg-gray-800 border-transparent text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                : 'bg-transparent border-transparent text-gray-555 hover:bg-gray-100 hover:text-gray-700'
-            }`}
-            style={{ borderRadius: '2px' }}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Reports</span>
-          </button>
-        </div>         {/* Services Tab */}
+          {adminTabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={tab.onSelect}
+              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all flex-1 ${
+                activeTab === tab.id
+                  ? 'bg-red-600 text-white shadow-md'
+                  : darkMode
+                  ? 'text-gray-400 hover:bg-gray-800 hover:text-red-400'
+                  : 'text-black/70 hover:bg-red-50 hover:text-red-600'
+              }`}
+            >
+              <tab.icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Services Tab */}
         {activeTab === 'services' && (
           <div className="space-y-8">
             {/* Create Service Form */}
             <div
               className={`border transition-all duration-300 ${
-                darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
+                darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
               } shadow-sm overflow-hidden`}
-              style={{ borderRadius: '2px' }}
+              style={{ borderRadius: '12px' }}
             >
               <div
                 className={`px-6 py-4 border-b ${
-                  darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                  darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                 } flex justify-between items-center`}
               >
-                <h3 className={`text-base font-bold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                <h3 className={`text-base font-extrabold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                   Create New Service
                 </h3>
               </div>
@@ -1278,10 +1167,10 @@ export default function AdminDashboard() {
                       required
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                       placeholder="e.g. Web Development"
                     />
                   </div>
@@ -1297,10 +1186,10 @@ export default function AdminDashboard() {
                       required
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                       placeholder="https://example.com/image.jpg"
                     />
                   </div>
@@ -1315,10 +1204,10 @@ export default function AdminDashboard() {
                       onChange={(e) => setCustomType(e.target.value)}
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                       placeholder="general"
                     />
                     <p className={`text-[9px] font-bold uppercase mt-1.5 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
@@ -1342,8 +1231,8 @@ export default function AdminDashboard() {
 
                 {/* Service Options */}
                 <div
-                  className={`p-4 border ${darkMode ? 'bg-gray-900/40 border-gray-750' : 'bg-gray-55 border-gray-200'}`}
-                  style={{ borderRadius: '2px' }}
+                  className={`p-4 border ${darkMode ? 'bg-gray-950/40 border-gray-800' : 'bg-gray-50 border-gray-200'}`}
+                  style={{ borderRadius: '12px' }}
                 >
                   <h3 className={`text-[10px] font-bold uppercase tracking-wider mb-4 flex items-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                     <Settings className="w-4 h-4 mr-2" />
@@ -1352,9 +1241,9 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <label
                       className={`flex items-center space-x-3 p-3 border cursor-pointer transition-all ${
-                        darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-750' : 'bg-white border-gray-200 hover:bg-gray-50'
+                        darkMode ? 'bg-gray-900 border-gray-800 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50'
                       }`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                     >
                       <input
                         type="checkbox"
@@ -1367,21 +1256,21 @@ export default function AdminDashboard() {
                         }}
                         className={`h-4 w-4 ${
                           darkMode
-                            ? 'bg-gray-900 border-gray-750 text-emerald-500 focus:ring-emerald-500'
-                            : 'border-gray-350 text-emerald-600 focus:ring-emerald-500'
+                            ? 'bg-gray-950 border-gray-800 text-red-600 focus:ring-red-600'
+                            : 'border-gray-300 text-red-600 focus:ring-red-600'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       />
-                      <Shield className="w-4 h-4 text-emerald-500" />
+                      <Shield className="w-4 h-4 text-red-600" />
                       <span className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                         Specific Features
                       </span>
                     </label>
                     <label
                       className={`flex items-center space-x-3 p-3 border cursor-pointer transition-all ${
-                        darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-750' : 'bg-white border-gray-200 hover:bg-gray-50'
+                        darkMode ? 'bg-gray-900 border-gray-800 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50'
                       }`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                     >
                       <input
                         type="checkbox"
@@ -1389,21 +1278,21 @@ export default function AdminDashboard() {
                         onChange={(e) => setNoNavigation(e.target.checked)}
                         className={`h-4 w-4 ${
                           darkMode
-                            ? 'bg-gray-900 border-gray-750 text-emerald-500 focus:ring-emerald-500'
-                            : 'border-gray-355 text-emerald-600 focus:ring-emerald-500'
+                            ? 'bg-gray-950 border-gray-800 text-red-600 focus:ring-red-600'
+                            : 'border-gray-355 text-red-600 focus:ring-red-600'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       />
-                      <LayoutGrid className="w-4 h-4 text-emerald-500" />
+                      <LayoutGrid className="w-4 h-4 text-red-600" />
                       <span className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                         No Navigation
                       </span>
                     </label>
                     <label
                       className={`flex items-center space-x-3 p-3 border cursor-pointer transition-all ${
-                        darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-750' : 'bg-white border-gray-200 hover:bg-gray-50'
+                        darkMode ? 'bg-gray-900 border-gray-800 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50'
                       }`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                     >
                       <input
                         type="checkbox"
@@ -1411,12 +1300,12 @@ export default function AdminDashboard() {
                         onChange={(e) => setFreePlan(e.target.checked)}
                         className={`h-4 w-4 ${
                           darkMode
-                            ? 'bg-gray-900 border-gray-750 text-emerald-500 focus:ring-emerald-500'
-                            : 'border-gray-355 text-emerald-600 focus:ring-emerald-500'
+                            ? 'bg-gray-950 border-gray-800 text-red-600 focus:ring-red-600'
+                            : 'border-gray-355 text-red-600 focus:ring-red-600'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       />
-                      <Users className="w-4 h-4 text-emerald-500" />
+                      <Users className="w-4 h-4 text-red-600" />
                       <span className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                         Free Plan
                       </span>
@@ -1427,8 +1316,8 @@ export default function AdminDashboard() {
                 {/* Specific Features Input Fields */}
                 {specificFeatures && (
                   <div
-                    className={`p-4 border ${darkMode ? 'bg-gray-900/40 border-gray-750 shadow-inner' : 'bg-gray-50 border-gray-200'}`}
-                    style={{ borderRadius: '2px' }}
+                    className={`p-4 border ${darkMode ? 'bg-gray-950/40 border-gray-800 shadow-inner' : 'bg-gray-50 border-gray-200'}`}
+                    style={{ borderRadius: '12px' }}
                   >
                     <h3 className={`text-[10px] font-bold uppercase tracking-wider mb-4 flex items-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                       <Shield className="w-4 h-4 mr-2" />
@@ -1449,9 +1338,9 @@ export default function AdminDashboard() {
                     className={`px-6 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border flex items-center gap-2 ${
                       isSubmitting
                         ? 'bg-gray-400 border-gray-500 text-gray-200 cursor-not-allowed'
-                        : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                        : 'bg-red-600 hover:bg-black text-white border-red-600 shadow-sm'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     {isSubmitting ? 'Creating...' : 'Create Service'}
                   </button>
@@ -1464,26 +1353,26 @@ export default function AdminDashboard() {
               <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                 <div
                   className={`max-w-4xl w-full max-h-[90vh] overflow-y-auto border transition-all duration-300 ${
-                    darkMode ? 'bg-gray-800 border-gray-750 text-white' : 'bg-white border-gray-200 text-gray-900'
+                    darkMode ? 'bg-gray-900 border-gray-800 text-white' : 'bg-white border-gray-200 text-gray-900'
                   } shadow-2xl`}
-                  style={{ borderRadius: '2px' }}
+                  style={{ borderRadius: '12px' }}
                 >
                   <div
                     className={`px-6 py-4 border-b ${
-                      darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                      darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                     } flex justify-between items-center`}
                   >
-                    <h3 className={`text-base font-bold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <h3 className={`text-base font-extrabold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                       Edit Service
                     </h3>
                     <button
                       onClick={cancelEditingService}
                       className={`p-1.5 border transition-colors ${
                         darkMode
-                          ? 'border-gray-700 hover:bg-gray-700 text-gray-400'
-                          : 'border-gray-200 hover:bg-gray-50 text-gray-550'
+                          ? 'border-gray-800 hover:bg-gray-700 text-gray-400'
+                          : 'border-gray-200 hover:bg-gray-50 text-gray-500'
                       }`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1502,10 +1391,10 @@ export default function AdminDashboard() {
                           required
                           className={`w-full p-2.5 border text-sm ${
                             darkMode
-                              ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                          } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                          style={{ borderRadius: '2px' }}
+                              ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                          } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                          style={{ borderRadius: '12px' }}
                         />
                       </div>
                       <div>
@@ -1519,10 +1408,10 @@ export default function AdminDashboard() {
                           required
                           className={`w-full p-2.5 border text-sm ${
                             darkMode
-                              ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                              : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                          } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                          style={{ borderRadius: '2px' }}
+                              ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                              : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                          } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                          style={{ borderRadius: '12px' }}
                         />
                       </div>
                     </div>
@@ -1536,9 +1425,9 @@ export default function AdminDashboard() {
                         value={editCustomType}
                         disabled
                         className={`w-full p-2.5 border text-sm ${
-                          darkMode ? 'bg-gray-900/50 border-gray-700 text-gray-500' : 'bg-gray-50 border-gray-200 text-gray-400'
+                          darkMode ? 'bg-gray-950/50 border-gray-800 text-gray-500' : 'bg-gray-50 border-gray-200 text-gray-400'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       />
                     </div>
 
@@ -1556,8 +1445,8 @@ export default function AdminDashboard() {
                     </div>
 
                     <div
-                      className={`p-4 border ${darkMode ? 'bg-gray-900/40 border-gray-750' : 'bg-gray-55 border-gray-200'}`}
-                      style={{ borderRadius: '2px' }}
+                      className={`p-4 border ${darkMode ? 'bg-gray-950/40 border-gray-800' : 'bg-gray-50 border-gray-200'}`}
+                      style={{ borderRadius: '12px' }}
                     >
                       <h3 className={`text-[10px] font-bold uppercase tracking-wider mb-4 flex items-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                         <Settings className="w-4 h-4 mr-2" />
@@ -1566,9 +1455,9 @@ export default function AdminDashboard() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <label
                           className={`flex items-center space-x-3 p-3 border cursor-pointer transition-all ${
-                            darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-755' : 'bg-white border-gray-200 hover:bg-gray-50'
+                            darkMode ? 'bg-gray-900 border-gray-800 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                         >
                           <input
                             type="checkbox"
@@ -1579,10 +1468,10 @@ export default function AdminDashboard() {
                             }}
                             className={`h-4 w-4 ${
                               darkMode
-                                ? 'bg-gray-900 border-gray-750 text-emerald-500 focus:ring-emerald-500'
-                                : 'border-gray-350 text-emerald-600 focus:ring-emerald-500'
+                                ? 'bg-gray-950 border-gray-800 text-red-600 focus:ring-red-600'
+                                : 'border-gray-300 text-red-600 focus:ring-red-600'
                             }`}
-                            style={{ borderRadius: '2px' }}
+                            style={{ borderRadius: '12px' }}
                           />
                           <span className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                             Specific Features
@@ -1590,9 +1479,9 @@ export default function AdminDashboard() {
                         </label>
                         <label
                           className={`flex items-center space-x-3 p-3 border cursor-pointer transition-all ${
-                            darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-755' : 'bg-white border-gray-200 hover:bg-gray-50'
+                            darkMode ? 'bg-gray-900 border-gray-800 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                         >
                           <input
                             type="checkbox"
@@ -1600,10 +1489,10 @@ export default function AdminDashboard() {
                             onChange={(e) => setEditNoNavigation(e.target.checked)}
                             className={`h-4 w-4 ${
                               darkMode
-                                ? 'bg-gray-900 border-gray-750 text-emerald-500 focus:ring-emerald-500'
-                                : 'border-gray-350 text-emerald-600 focus:ring-emerald-500'
+                                ? 'bg-gray-950 border-gray-800 text-red-600 focus:ring-red-600'
+                                : 'border-gray-300 text-red-600 focus:ring-red-600'
                             }`}
-                            style={{ borderRadius: '2px' }}
+                            style={{ borderRadius: '12px' }}
                           />
                           <span className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                             No Navigation
@@ -1611,9 +1500,9 @@ export default function AdminDashboard() {
                         </label>
                         <label
                           className={`flex items-center space-x-3 p-3 border cursor-pointer transition-all ${
-                            darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-755' : 'bg-white border-gray-200 hover:bg-gray-50'
+                            darkMode ? 'bg-gray-900 border-gray-800 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50'
                           }`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                         >
                           <input
                             type="checkbox"
@@ -1621,10 +1510,10 @@ export default function AdminDashboard() {
                             onChange={(e) => setEditFreePlan(e.target.checked)}
                             className={`h-4 w-4 ${
                               darkMode
-                                ? 'bg-gray-900 border-gray-750 text-emerald-500 focus:ring-emerald-500'
-                                : 'border-gray-350 text-emerald-600 focus:ring-emerald-500'
+                                ? 'bg-gray-950 border-gray-800 text-red-600 focus:ring-red-600'
+                                : 'border-gray-300 text-red-600 focus:ring-red-600'
                             }`}
-                            style={{ borderRadius: '2px' }}
+                            style={{ borderRadius: '12px' }}
                           />
                           <span className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                             Free Plan
@@ -1635,8 +1524,8 @@ export default function AdminDashboard() {
 
                     {editSpecificFeatures && (
                       <div
-                        className={`p-4 border ${darkMode ? 'bg-gray-900/40 border-gray-750 shadow-inner' : 'bg-gray-50 border-gray-200'}`}
-                        style={{ borderRadius: '2px' }}
+                        className={`p-4 border ${darkMode ? 'bg-gray-950/40 border-gray-800 shadow-inner' : 'bg-gray-50 border-gray-200'}`}
+                        style={{ borderRadius: '12px' }}
                       >
                         <h3 className={`text-[10px] font-bold uppercase tracking-wider mb-4 flex items-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                           <Shield className="w-4 h-4 mr-2" />
@@ -1656,10 +1545,10 @@ export default function AdminDashboard() {
                         onClick={cancelEditingService}
                         className={`px-4 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border ${
                           darkMode
-                            ? 'bg-gray-800 border-gray-755 text-gray-300 hover:bg-gray-700'
-                            : 'bg-white border-gray-250 text-gray-700 hover:bg-gray-50'
+                            ? 'bg-gray-900 border-gray-800 text-gray-300 hover:bg-gray-700'
+                            : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       >
                         Cancel
                       </button>
@@ -1669,9 +1558,9 @@ export default function AdminDashboard() {
                         className={`px-6 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border flex items-center gap-2 ${
                           isSubmitting
                             ? 'bg-gray-400 border-gray-500 text-gray-200 cursor-not-allowed'
-                            : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                            : 'bg-red-600 hover:bg-black text-white border-red-600 shadow-sm'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       >
                         {isSubmitting ? 'Updating...' : 'Update Service'}
                       </button>
@@ -1683,14 +1572,14 @@ export default function AdminDashboard() {
 
             {/* Services List */}
             <div>
-              <h3 className={`text-base font-bold uppercase tracking-tight mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+              <h3 className={`text-base font-extrabold uppercase tracking-tight mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 <Package className="w-5 h-5" />
                 Manage Services
                 <span
                   className={`text-xs px-2 py-0.5 border font-bold uppercase ${
-                    darkMode ? 'bg-emerald-500/10 text-emerald-450 border-emerald-500/20' : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
+                    darkMode ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-red-50 text-red-600 border-red-500/10'
                   }`}
-                  style={{ borderRadius: '2px' }}
+                  style={{ borderRadius: '12px' }}
                 >
                   {services.length} services
                 </span>
@@ -1699,9 +1588,9 @@ export default function AdminDashboard() {
               {services.length === 0 ? (
                 <div
                   className={`text-center py-12 border-2 border-dashed ${
-                    darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-300 bg-white/50'
+                    darkMode ? 'border-gray-800 bg-gray-900/30' : 'border-gray-300 bg-white/50'
                   }`}
-                  style={{ borderRadius: '2px' }}
+                  style={{ borderRadius: '12px' }}
                 >
                   <Package className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                   <h4 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>
@@ -1717,14 +1606,14 @@ export default function AdminDashboard() {
                     <div
                       key={service.id}
                       className={`border transition-all duration-300 ${
-                        darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
+                        darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
                       } shadow-sm overflow-hidden`}
-                      style={{ borderRadius: '2px', animationDelay: `${index * 50}ms` }}
+                      style={{ borderRadius: '12px', animationDelay: `${index * 50}ms` }}
                     >
                       <div>
                         <div
                           className={`h-48 bg-gray-100 overflow-hidden border-b ${
-                            darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                            darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                           }`}
                         >
                           <img
@@ -1738,7 +1627,7 @@ export default function AdminDashboard() {
                         </div>
 
                         <div className="p-5 space-y-3">
-                          <h4 className={`text-base font-bold uppercase tracking-tight mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                          <h4 className={`text-base font-extrabold uppercase tracking-tight mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                             {service.title}
                           </h4>
                           <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'} line-clamp-2`}>
@@ -1749,9 +1638,9 @@ export default function AdminDashboard() {
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             <span
                               className={`text-[9px] px-1.5 py-0.5 border font-bold uppercase ${
-                                darkMode ? 'bg-gray-900 border-gray-700 text-gray-300' : 'bg-gray-55 border-gray-200 text-gray-650'
+                                darkMode ? 'bg-gray-950 border-gray-800 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
                               }`}
-                              style={{ borderRadius: '2px' }}
+                              style={{ borderRadius: '12px' }}
                             >
                               {(service.custom_type || 'general').toUpperCase()}
                             </span>
@@ -1759,10 +1648,10 @@ export default function AdminDashboard() {
                               <span
                                 className={`text-[9px] px-1.5 py-0.5 border font-bold uppercase ${
                                   darkMode
-                                    ? 'bg-emerald-500/10 text-emerald-450 border-emerald-500/20'
-                                    : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
+                                    ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                                    : 'bg-red-50 text-red-600 border-red-500/10'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 Features
                               </span>
@@ -1774,7 +1663,7 @@ export default function AdminDashboard() {
                                     ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
                                     : 'bg-blue-50 text-blue-700 border-blue-205'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 No Nav
                               </span>
@@ -1783,10 +1672,10 @@ export default function AdminDashboard() {
                               <span
                                 className={`text-[9px] px-1.5 py-0.5 border font-bold uppercase ${
                                   darkMode
-                                    ? 'bg-emerald-500/10 text-emerald-450 border-emerald-500/20'
-                                    : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
+                                    ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                                    : 'bg-red-50 text-red-600 border-red-500/10'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 Free Plan
                               </span>
@@ -1801,7 +1690,7 @@ export default function AdminDashboard() {
                                   ? 'bg-blue-500/10 border-blue-500/20 text-blue-400 hover:bg-blue-500/20'
                                   : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100/50'
                               }`}
-                              style={{ borderRadius: '2px' }}
+                              style={{ borderRadius: '12px' }}
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Edit</span>
@@ -1811,9 +1700,9 @@ export default function AdminDashboard() {
                               className={`flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
                                 darkMode
                                   ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                                  : 'bg-red-50 border-red-200 text-red-655 hover:bg-red-100/50'
+                                  : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100/50'
                               }`}
-                              style={{ borderRadius: '2px' }}
+                              style={{ borderRadius: '12px' }}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>Delete</span>
@@ -1834,16 +1723,16 @@ export default function AdminDashboard() {
             {/* Create Category Form */}
             <div
               className={`border transition-all duration-300 ${
-                darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
+                darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
               } shadow-sm overflow-hidden`}
-              style={{ borderRadius: '2px' }}
+              style={{ borderRadius: '12px' }}
             >
               <div
                 className={`px-6 py-4 border-b ${
-                  darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                  darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                 } flex justify-between items-center`}
               >
-                <h3 className={`text-base font-bold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                <h3 className={`text-base font-extrabold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                   {editingProductCatId ? 'Edit Product Category' : 'Create Product Category'}
                 </h3>
               </div>
@@ -1861,10 +1750,10 @@ export default function AdminDashboard() {
                       required
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                       placeholder="e.g. Electronics"
                     />
                   </div>
@@ -1880,10 +1769,10 @@ export default function AdminDashboard() {
                       required
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                       placeholder="https://example.com/category-image.jpg"
                     />
                   </div>
@@ -1899,10 +1788,10 @@ export default function AdminDashboard() {
                     required
                     className={`w-full p-2.5 border text-sm ${
                       darkMode
-                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                        : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                    } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all h-24`}
-                    style={{ borderRadius: '2px' }}
+                        ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                        : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                    } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all h-24`}
+                    style={{ borderRadius: '12px' }}
                     placeholder="Short description of the product category..."
                   />
                 </div>
@@ -1914,10 +1803,10 @@ export default function AdminDashboard() {
                       onClick={cancelEditingProductCat}
                       className={`px-4 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border ${
                         darkMode
-                          ? 'bg-gray-800 border-gray-750 text-gray-300 hover:bg-gray-700'
-                          : 'bg-white border-gray-250 text-gray-700 hover:bg-gray-50'
+                          ? 'bg-gray-900 border-gray-800 text-gray-300 hover:bg-gray-700'
+                          : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                       }`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                     >
                       Cancel
                     </button>
@@ -1928,9 +1817,9 @@ export default function AdminDashboard() {
                     className={`px-6 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border flex items-center gap-2 ${
                       isSubmitting
                         ? 'bg-gray-400 border-gray-500 text-gray-200 cursor-not-allowed'
-                        : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                        : 'bg-red-600 hover:bg-black text-white border-red-600 shadow-sm'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     {isSubmitting
                       ? 'Saving...'
@@ -1944,14 +1833,14 @@ export default function AdminDashboard() {
 
             {/* Categories List */}
             <div>
-              <h3 className={`text-base font-bold uppercase tracking-tight mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+              <h3 className={`text-base font-extrabold uppercase tracking-tight mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 <ShoppingBag className="w-5 h-5" />
                 Manage Product Categories
                 <span
                   className={`text-xs px-2 py-0.5 border font-bold uppercase ${
-                    darkMode ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20' : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
+                    darkMode ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-red-50 text-red-600 border-red-500/10'
                   }`}
-                  style={{ borderRadius: '2px' }}
+                  style={{ borderRadius: '12px' }}
                 >
                   {marketProductCats.length} categories
                 </span>
@@ -1960,9 +1849,9 @@ export default function AdminDashboard() {
               {marketProductCats.length === 0 ? (
                 <div
                   className={`text-center py-12 border-2 border-dashed ${
-                    darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-300 bg-white/50'
+                    darkMode ? 'border-gray-800 bg-gray-900/30' : 'border-gray-300 bg-white/50'
                   }`}
-                  style={{ borderRadius: '2px' }}
+                  style={{ borderRadius: '12px' }}
                 >
                   <ShoppingBag className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                   <h4 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>
@@ -1978,14 +1867,14 @@ export default function AdminDashboard() {
                     <div
                       key={cat.id}
                       className={`border transition-all duration-300 ${
-                        darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
+                        darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
                       } shadow-sm overflow-hidden`}
-                      style={{ borderRadius: '2px', animationDelay: `${index * 50}ms` }}
+                      style={{ borderRadius: '12px', animationDelay: `${index * 50}ms` }}
                     >
                       <div>
                         <div
                           className={`h-48 bg-gray-100 overflow-hidden border-b ${
-                            darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                            darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                           }`}
                         >
                           <img
@@ -1999,7 +1888,7 @@ export default function AdminDashboard() {
                         </div>
 
                         <div className="p-5 space-y-3">
-                          <h4 className={`text-base font-bold uppercase tracking-tight mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                          <h4 className={`text-base font-extrabold uppercase tracking-tight mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                             {cat.name}
                           </h4>
                           <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'} line-clamp-2`}>
@@ -2014,7 +1903,7 @@ export default function AdminDashboard() {
                                   ? 'bg-blue-500/10 border-blue-500/20 text-blue-400 hover:bg-blue-500/20'
                                   : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100/50'
                               }`}
-                              style={{ borderRadius: '2px' }}
+                              style={{ borderRadius: '12px' }}
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Edit</span>
@@ -2024,9 +1913,9 @@ export default function AdminDashboard() {
                               className={`flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
                                 darkMode
                                   ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                                  : 'bg-red-50 border-red-200 text-red-655 hover:bg-red-100/50'
+                                  : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100/50'
                               }`}
-                              style={{ borderRadius: '2px' }}
+                              style={{ borderRadius: '12px' }}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>Delete</span>
@@ -2048,16 +1937,16 @@ export default function AdminDashboard() {
             {/* Create Upload Category Form */}
             <div
               className={`border transition-all duration-300 ${
-                darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
+                darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
               } shadow-sm overflow-hidden`}
-              style={{ borderRadius: '2px' }}
+              style={{ borderRadius: '12px' }}
             >
               <div
                 className={`px-6 py-4 border-b ${
-                  darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                  darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                 } flex justify-between items-center`}
               >
-                <h3 className={`text-base font-bold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                <h3 className={`text-base font-extrabold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                   {editingUploadCatId ? 'Edit Upload Category' : 'Create Upload Category'}
                 </h3>
               </div>
@@ -2075,10 +1964,10 @@ export default function AdminDashboard() {
                       required
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                       placeholder="e.g., Men, Women, Kids, Culture"
                     />
                   </div>
@@ -2093,10 +1982,10 @@ export default function AdminDashboard() {
                         onChange={(e) => editingUploadCatId ? setEditUploadCatType(e.target.value as 'product' | 'service') : setUploadCatType(e.target.value as 'product' | 'service')}
                         className={`w-full p-2.5 border text-sm appearance-none cursor-pointer ${
                           darkMode
-                            ? 'bg-gray-900 border-gray-700 text-white focus:ring-1 focus:ring-emerald-500'
-                            : 'bg-white border-gray-250 text-gray-900 focus:ring-1 focus:ring-emerald-500'
+                            ? 'bg-gray-950 border-gray-800 text-white focus:ring-1 focus:ring-red-600'
+                            : 'bg-white border-gray-200 text-gray-900 focus:ring-1 focus:ring-red-600'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       >
                         <option value="product">Product</option>
                         <option value="service">Service</option>
@@ -2112,10 +2001,10 @@ export default function AdminDashboard() {
                       onClick={cancelEditingUploadCat}
                       className={`px-4 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border ${
                         darkMode
-                          ? 'bg-gray-800 border-gray-750 text-gray-300 hover:bg-gray-700'
-                          : 'bg-white border-gray-250 text-gray-700 hover:bg-gray-50'
+                          ? 'bg-gray-900 border-gray-800 text-gray-300 hover:bg-gray-700'
+                          : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                       }`}
-                      style={{ borderRadius: '2px' }}
+                      style={{ borderRadius: '12px' }}
                     >
                       Cancel
                     </button>
@@ -2126,9 +2015,9 @@ export default function AdminDashboard() {
                     className={`px-6 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border flex items-center gap-2 ${
                       isSubmitting
                         ? 'bg-gray-400 border-gray-500 text-gray-200 cursor-not-allowed'
-                        : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                        : 'bg-red-600 hover:bg-black text-white border-red-600 shadow-sm'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     {isSubmitting
                       ? 'Saving...'
@@ -2142,14 +2031,14 @@ export default function AdminDashboard() {
 
             {/* Upload Categories List */}
             <div>
-              <h3 className={`text-base font-bold uppercase tracking-tight mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+              <h3 className={`text-base font-extrabold uppercase tracking-tight mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 <LayoutGrid className="w-5 h-5" />
                 Manage Upload Categories
                 <span
                   className={`text-xs px-2 py-0.5 border font-bold uppercase ${
                     darkMode ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-green-50 text-green-700 border-green-500/10'
                   }`}
-                  style={{ borderRadius: '2px' }}
+                  style={{ borderRadius: '12px' }}
                 >
                   {uploadCategories.length} categories
                 </span>
@@ -2158,9 +2047,9 @@ export default function AdminDashboard() {
               {uploadCategories.length === 0 ? (
                 <div
                   className={`text-center py-12 border-2 border-dashed ${
-                    darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-300 bg-white/50'
+                    darkMode ? 'border-gray-800 bg-gray-900/30' : 'border-gray-300 bg-white/50'
                   }`}
-                  style={{ borderRadius: '2px' }}
+                  style={{ borderRadius: '12px' }}
                 >
                   <LayoutGrid className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                   <h4 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>
@@ -2184,20 +2073,20 @@ export default function AdminDashboard() {
                           <div
                             key={cat.id}
                             className={`border transition-all duration-300 ${
-                              darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-blue-200'
+                              darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-blue-200'
                             } shadow-sm`}
-                            style={{ borderRadius: '2px' }}
+                            style={{ borderRadius: '12px' }}
                           >
                             <div className="p-5 space-y-3">
                               <div className="flex items-center justify-between">
-                                <h5 className={`text-sm font-bold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                <h5 className={`text-sm font-extrabold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                                   {cat.name}
                                 </h5>
                                 <span
                                   className={`text-[8px] px-1.5 py-0.5 border font-bold uppercase ${
                                     darkMode ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-700'
                                   }`}
-                                  style={{ borderRadius: '2px' }}
+                                  style={{ borderRadius: '12px' }}
                                 >
                                   Product
                                 </span>
@@ -2211,7 +2100,7 @@ export default function AdminDashboard() {
                                       ? 'bg-blue-500/10 border-blue-500/20 text-blue-400 hover:bg-blue-500/20'
                                       : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100/50'
                                   }`}
-                                  style={{ borderRadius: '2px' }}
+                                  style={{ borderRadius: '12px' }}
                                 >
                                   <Edit3 className="w-3 h-3" />
                                   <span>Edit</span>
@@ -2221,9 +2110,9 @@ export default function AdminDashboard() {
                                   className={`flex items-center justify-center gap-1 px-3 py-1 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
                                     darkMode
                                       ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                                      : 'bg-red-50 border-red-200 text-red-655 hover:bg-red-100/50'
+                                      : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100/50'
                                   }`}
-                                  style={{ borderRadius: '2px' }}
+                                  style={{ borderRadius: '12px' }}
                                 >
                                   <Trash2 className="w-3 h-3" />
                                   <span>Delete</span>
@@ -2238,7 +2127,7 @@ export default function AdminDashboard() {
 
                   {/* Service Categories */}
                   <div>
-                    <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-2 ${darkMode ? 'text-purple-400' : 'text-purple-650'}`}>
+                    <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-2 ${darkMode ? 'text-purple-400' : 'text-purple-600'}`}>
                       <Package className="w-4 h-4" />
                       Service Categories ({uploadCategories.filter(c => c.type === 'service').length})
                     </h4>
@@ -2247,13 +2136,13 @@ export default function AdminDashboard() {
                         <div
                           key={cat.id}
                           className={`border transition-all duration-300 ${
-                            darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-purple-200'
+                            darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-purple-200'
                           } shadow-sm`}
-                          style={{ borderRadius: '2px' }}
+                          style={{ borderRadius: '12px' }}
                         >
                           <div className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
-                              <h5 className={`text-sm font-bold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                              <h5 className={`text-sm font-extrabold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                                 {cat.name}
                               </h5>
                               <span
@@ -2262,7 +2151,7 @@ export default function AdminDashboard() {
                                     ? 'bg-purple-500/10 border-purple-500/20 text-purple-400'
                                     : 'bg-purple-50 border-purple-200 text-purple-700'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 Service
                               </span>
@@ -2276,7 +2165,7 @@ export default function AdminDashboard() {
                                     ? 'bg-purple-500/10 border-purple-500/20 text-purple-400 hover:bg-purple-500/20'
                                     : 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100/50'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 <Edit3 className="w-3 h-3" />
                                 <span>Edit</span>
@@ -2286,9 +2175,9 @@ export default function AdminDashboard() {
                                 className={`flex items-center justify-center gap-1 px-3 py-1 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
                                   darkMode
                                     ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                                    : 'bg-red-50 border-red-200 text-red-655 hover:bg-red-100/50'
+                                    : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100/50'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 <Trash2 className="w-3 h-3" />
                                 <span>Delete</span>
@@ -2313,15 +2202,15 @@ export default function AdminDashboard() {
               <div
                 className={`p-4 border transition-all duration-300 ${
                   phaseMsg.startsWith('✅')
-                    ? darkMode ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-455' : 'bg-emerald-50 border-emerald-500/10 text-emerald-600'
-                    : darkMode ? 'bg-red-500/10 border-red-500/20 text-red-455' : 'bg-red-50 border-red-200 text-red-655'
+                    ? darkMode ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-red-50 border-red-500/10 text-red-600'
+                    : darkMode ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-red-50 border-red-200 text-red-600'
                 }`}
-                style={{ borderRadius: '2px' }}
+                style={{ borderRadius: '12px' }}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
                     {phaseMsg.startsWith('✅') ? (
-                      <Check className={`w-5 h-5 ${darkMode ? 'text-emerald-455' : 'text-green-600'}`} />
+                      <Check className={`w-5 h-5 ${darkMode ? 'text-emerald-400' : 'text-green-600'}`} />
                     ) : (
                       <AlertCircle className="w-5 h-5 text-red-500" />
                     )}
@@ -2337,16 +2226,16 @@ export default function AdminDashboard() {
             {/* Create Phase Form */}
             <div
               className={`border transition-all duration-300 ${
-                darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
+                darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
               } shadow-sm overflow-hidden`}
-              style={{ borderRadius: '2px' }}
+              style={{ borderRadius: '12px' }}
             >
               <div
                 className={`px-6 py-4 border-b ${
-                  darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                  darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                 } flex justify-between items-center`}
               >
-                <h3 className={`text-base font-bold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                <h3 className={`text-base font-extrabold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                   Create App Phase
                 </h3>
               </div>
@@ -2365,10 +2254,10 @@ export default function AdminDashboard() {
                       required
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                     />
                     <p className={`text-[9px] font-bold uppercase mt-1.5 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
                       Lowercase snake_case. Cannot be changed after creation.
@@ -2386,10 +2275,10 @@ export default function AdminDashboard() {
                       required
                       className={`w-full p-2.5 border text-sm ${
                         darkMode
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                          : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
+                      style={{ borderRadius: '12px' }}
                     />
                   </div>
                 </div>
@@ -2403,17 +2292,17 @@ export default function AdminDashboard() {
                     placeholder="What features does this phase enable?"
                     className={`w-full p-2.5 border text-sm ${
                       darkMode
-                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-550'
-                        : 'bg-white border-gray-250 text-gray-900 placeholder-gray-400'
-                    } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all h-24`}
-                    style={{ borderRadius: '2px' }}
+                        ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
+                        : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                    } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all h-24`}
+                    style={{ borderRadius: '12px' }}
                   />
                 </div>
                 <div className="flex justify-end pt-2">
                   <button
                     type="submit"
-                    className={`px-6 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 shadow-sm`}
-                    style={{ borderRadius: '2px' }}
+                    className={`px-6 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border flex items-center gap-2 bg-red-600 hover:bg-black text-white border-red-600 shadow-sm`}
+                    style={{ borderRadius: '12px' }}
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Phase</span>
@@ -2425,22 +2314,22 @@ export default function AdminDashboard() {
             {/* Phase List */}
             <div
               className={`border transition-all duration-300 ${
-                darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-250'
+                darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
               } shadow-sm overflow-hidden`}
-              style={{ borderRadius: '2px' }}
+              style={{ borderRadius: '12px' }}
             >
               <div
                 className={`px-6 py-4 border-b ${
-                  darkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'
+                  darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
                 } flex justify-between items-center`}
               >
-                <h3 className={`text-base font-bold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                <h3 className={`text-base font-extrabold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                   All Phases
                   <span
                     className={`text-xs px-2 py-0.5 border font-bold uppercase ${
-                      darkMode ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20' : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
+                      darkMode ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-red-50 text-red-600 border-red-500/10'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     {phases.length} phases
                   </span>
@@ -2451,9 +2340,9 @@ export default function AdminDashboard() {
                 {phases.length === 0 ? (
                   <div
                     className={`text-center py-12 border-2 border-dashed ${
-                      darkMode ? 'border-gray-700 bg-gray-800/30' : 'border-gray-300 bg-white/50'
+                      darkMode ? 'border-gray-800 bg-gray-900/30' : 'border-gray-300 bg-white/50'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     <Layers className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                     <h4 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>
@@ -2474,16 +2363,16 @@ export default function AdminDashboard() {
                               ? 'bg-emerald-950/20 border-emerald-800'
                               : 'bg-emerald-50/50 border-emerald-200'
                             : darkMode
-                            ? 'bg-gray-900 border-gray-750'
+                            ? 'bg-gray-950 border-gray-800'
                             : 'bg-white border-gray-200'
                         }`}
-                        style={{ borderRadius: '2px' }}
+                        style={{ borderRadius: '12px' }}
                       >
                         {editingPhaseId === phase.id ? (
                           /* Inline edit form */
                           <form onSubmit={handleUpdatePhase} className="p-5 space-y-4">
                             <div>
-                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-650'}`}>
+                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                                 Label
                               </label>
                               <input
@@ -2493,14 +2382,14 @@ export default function AdminDashboard() {
                                 required
                                 className={`w-full p-2 border text-xs ${
                                   darkMode
-                                    ? 'bg-gray-900 border-gray-700 text-white focus:ring-1 focus:ring-emerald-500'
-                                    : 'bg-white border-gray-250 text-gray-900 focus:ring-1 focus:ring-emerald-500'
+                                    ? 'bg-gray-950 border-gray-800 text-white focus:ring-1 focus:ring-red-600'
+                                    : 'bg-white border-gray-200 text-gray-900 focus:ring-1 focus:ring-red-600'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               />
                             </div>
                             <div>
-                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+                              <label className={`block text-[9px] font-bold uppercase tracking-wider mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                                 Description
                               </label>
                               <textarea
@@ -2508,17 +2397,17 @@ export default function AdminDashboard() {
                                 onChange={(e) => setEditPhaseDesc(e.target.value)}
                                 className={`w-full p-2 border text-xs h-16 ${
                                   darkMode
-                                    ? 'bg-gray-900 border-gray-700 text-white focus:ring-1 focus:ring-emerald-500'
-                                    : 'bg-white border-gray-250 text-gray-900 focus:ring-1 focus:ring-emerald-500'
+                                    ? 'bg-gray-950 border-gray-800 text-white focus:ring-1 focus:ring-red-600'
+                                    : 'bg-white border-gray-200 text-gray-900 focus:ring-1 focus:ring-red-600'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               />
                             </div>
                             <div className="flex gap-2">
                               <button
                                 type="submit"
-                                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-colors bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 shadow-sm"
-                                style={{ borderRadius: '2px' }}
+                                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-colors bg-red-600 hover:bg-black text-white border-red-600 shadow-sm"
+                                style={{ borderRadius: '12px' }}
                               >
                                 <Save className="w-3.5 h-3.5" />
                                 <span>Save</span>
@@ -2528,10 +2417,10 @@ export default function AdminDashboard() {
                                 onClick={() => { setEditingPhaseId(null); setPhaseMsg(''); }}
                                 className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-colors ${
                                   darkMode
-                                    ? 'bg-gray-800 border-gray-755 text-gray-300 hover:bg-gray-700'
-                                    : 'bg-white border-gray-250 text-gray-750 hover:bg-gray-50'
+                                    ? 'bg-gray-900 border-gray-800 text-gray-300 hover:bg-gray-700'
+                                    : 'bg-white border-gray-200 text-gray-800 hover:bg-gray-50'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -2541,7 +2430,7 @@ export default function AdminDashboard() {
                           <div className="p-5 space-y-3">
                             <div className="flex items-start justify-between">
                               <div>
-                                <h3 className={`text-base font-bold uppercase tracking-tight leading-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                <h3 className={`text-base font-extrabold uppercase tracking-tight leading-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                                   {phase.label}
                                 </h3>
                                 <p className="text-[10px] text-gray-400 font-mono mt-1">{phase.name}</p>
@@ -2550,13 +2439,13 @@ export default function AdminDashboard() {
                                 className={`text-[8px] px-1.5 py-0.5 border font-bold uppercase shrink-0 ${
                                   phase.is_enabled
                                     ? darkMode
-                                      ? 'bg-emerald-500/10 text-emerald-455 border-emerald-500/20'
+                                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                                       : 'bg-emerald-50 text-emerald-600 border-emerald-500/10'
                                     : darkMode
-                                    ? 'bg-gray-900/80 border-gray-700 text-gray-550'
+                                    ? 'bg-gray-950/80 border-gray-800 text-gray-500'
                                     : 'bg-gray-100 border-gray-200 text-gray-500'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 {phase.is_enabled ? 'Enabled' : 'Disabled'}
                               </span>
@@ -2575,13 +2464,13 @@ export default function AdminDashboard() {
                                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-colors ${
                                   phase.is_enabled
                                     ? darkMode
-                                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-450 hover:bg-emerald-500/20'
+                                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/20'
                                       : 'bg-emerald-50 border-emerald-500/20 text-emerald-600 hover:bg-emerald-100/50'
                                     : darkMode
-                                    ? 'bg-gray-800 border-gray-750 text-gray-400 hover:bg-gray-700/50'
-                                    : 'bg-white border-gray-250 text-gray-600 hover:bg-gray-55'
+                                    ? 'bg-gray-900 border-gray-800 text-gray-400 hover:bg-gray-700/50'
+                                    : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 {phase.is_enabled ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
                                 <span>{phase.is_enabled ? 'On' : 'Off'}</span>
@@ -2593,7 +2482,7 @@ export default function AdminDashboard() {
                                     ? 'bg-orange-500/10 border-orange-500/20 text-orange-400 hover:bg-orange-500/20'
                                     : 'bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100/50'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -2601,10 +2490,10 @@ export default function AdminDashboard() {
                                 onClick={() => handleDeletePhase(phase.id, phase.label)}
                                 className={`flex items-center justify-center p-2 border transition-colors ${
                                   darkMode
-                                    ? 'bg-red-500/10 border-red-500/20 text-red-455 hover:bg-red-500/20'
-                                    : 'bg-red-50 border-red-200 text-red-655 hover:bg-red-100/50'
+                                    ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
+                                    : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100/50'
                                 }`}
-                                style={{ borderRadius: '2px' }}
+                                style={{ borderRadius: '12px' }}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -2623,7 +2512,7 @@ export default function AdminDashboard() {
               className={`p-4 border ${
                 darkMode ? 'bg-blue-950/20 border-blue-900 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-800'
               }`}
-              style={{ borderRadius: '2px' }}
+              style={{ borderRadius: '12px' }}
             >
               <div className="flex items-start space-x-3">
                 <Shield className="w-5 h-5 text-blue-500 mt-0.5 shrink-0" />
@@ -2632,13 +2521,13 @@ export default function AdminDashboard() {
                     How to gate a feature behind a phase
                   </h4>
                   <p className="text-xs mb-2 leading-relaxed">
-                    Import <code className={`px-1 py-0.5 font-mono text-xs border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-blue-100'}`} style={{ borderRadius: '2px' }}>usePhases</code> from <code className={`px-1 py-0.5 font-mono text-xs border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-blue-100'}`} style={{ borderRadius: '2px' }}>@/context/PhaseContext</code> in any component:
+                    Import <code className={`px-1 py-0.5 font-mono text-xs border ${darkMode ? 'bg-gray-950 border-gray-800' : 'bg-white border-blue-100'}`} style={{ borderRadius: '12px' }}>usePhases</code> from <code className={`px-1 py-0.5 font-mono text-xs border ${darkMode ? 'bg-gray-950 border-gray-800' : 'bg-white border-blue-100'}`} style={{ borderRadius: '12px' }}>@/context/PhaseContext</code> in any component:
                   </p>
                   <pre
                     className={`p-3 text-xs overflow-x-auto border ${
-                      darkMode ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-white border-blue-250 text-gray-700'
+                      darkMode ? 'bg-gray-950 border-gray-800 text-gray-300' : 'bg-white border-blue-200 text-gray-700'
                     }`}
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     {`const { isPhaseEnabled } = usePhases();
 if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enabled`}
@@ -2653,9 +2542,9 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
         {activeTab === 'shops' && (
           <div className="max-w-xl mx-auto text-center py-12 px-6">
             <div className={`p-8 border ${
-              darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
-            }`} style={{ borderRadius: '2px' }}>
-              <Store className="w-12 h-12 text-emerald-500 mx-auto mb-4" />
+              darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
+            }`} style={{ borderRadius: '12px' }}>
+              <Store className="w-12 h-12 text-red-600 mx-auto mb-4" />
               <h3 className={`text-lg font-bold uppercase tracking-wider mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 Unified Plan Manager
               </h3>
@@ -2664,8 +2553,8 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
               </p>
               <a
                 href="/admin/upgrade/subscriptions"
-                className="inline-flex items-center gap-2 px-6 py-3 font-bold uppercase text-xs tracking-wider transition-colors bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm"
-                style={{ borderRadius: '2px' }}
+                className="inline-flex items-center gap-2 px-6 py-3 font-bold uppercase text-xs tracking-wider transition-colors bg-red-600 hover:bg-black text-white shadow-sm"
+                style={{ borderRadius: '12px' }}
               >
                 <span>Go to Subscriptions & Plans</span>
               </a>
@@ -2677,7 +2566,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
         {activeTab === 'agents' && (
           <div className="space-y-8 animate-fadeIn">
             {/* Agent Configurations Card */}
-            <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+            <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
               <h3 className={`text-base font-bold uppercase tracking-wider mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 Agent Reward & Cashout settings
               </h3>
@@ -2688,7 +2577,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
               <form onSubmit={handleSaveSettings} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                       Referral Code Claim Reward (RWF)
                     </label>
                     <input
@@ -2699,14 +2588,14 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                       disabled={!isEditingSettings || savingSettings}
                       className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                         ${darkMode 
-                          ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500' 
-                          : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600'}`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600' 
+                          : 'bg-white border-gray-300 text-gray-900 focus:border-red-600'}`}
+                      style={{ borderRadius: '12px' }}
                     />
                   </div>
 
                   <div>
-                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                       Minimum Cashout Limit (RWF)
                     </label>
                     <input
@@ -2717,9 +2606,9 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                       disabled={!isEditingSettings || savingSettings}
                       className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                         ${darkMode 
-                          ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500' 
-                          : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600'}`}
-                      style={{ borderRadius: '2px' }}
+                          ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600' 
+                          : 'bg-white border-gray-300 text-gray-900 focus:border-red-600'}`}
+                      style={{ borderRadius: '12px' }}
                     />
                   </div>
                 </div>
@@ -2729,7 +2618,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                     settingsMessage.startsWith('✅') 
                       ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' 
                       : 'bg-red-500/10 border-red-500/20 text-red-500'}`} 
-                    style={{ borderRadius: '2px' }}
+                    style={{ borderRadius: '12px' }}
                   >
                     {settingsMessage}
                   </div>
@@ -2746,8 +2635,8 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                         setIsEditingSettings(true);
                         setSettingsMessage('');
                       }}
-                      className={`py-2 px-6 text-white font-bold text-xs uppercase tracking-wider transition-colors border bg-emerald-500 hover:bg-emerald-600 border-emerald-500`}
-                      style={{ borderRadius: '2px' }}
+                      className={`py-2 px-6 text-white font-bold text-xs uppercase tracking-wider transition-colors border bg-red-600 hover:bg-black border-red-600`}
+                      style={{ borderRadius: '12px' }}
                     >
                       Edit Settings
                     </button>
@@ -2760,8 +2649,8 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                         className={`py-2 px-6 text-white font-bold text-xs uppercase tracking-wider transition-colors border
                           ${savingSettings
                             ? 'bg-gray-400 border-gray-500 text-gray-200 cursor-not-allowed'
-                            : 'bg-emerald-500 hover:bg-emerald-600 border-emerald-500'}`}
-                        style={{ borderRadius: '2px' }}
+                            : 'bg-red-600 hover:bg-black border-red-600'}`}
+                        style={{ borderRadius: '12px' }}
                       >
                         {savingSettings ? 'Saving...' : 'Save Settings'}
                       </button>
@@ -2778,9 +2667,9 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                         disabled={savingSettings}
                         className={`py-2 px-6 font-bold text-xs uppercase tracking-wider transition-colors border
                           ${darkMode
-                            ? 'bg-gray-800 hover:bg-gray-750 border-gray-700 text-gray-300'
-                            : 'bg-white hover:bg-gray-55 border-gray-300 text-gray-600'}`}
-                        style={{ borderRadius: '2px' }}
+                            ? 'bg-gray-900 hover:bg-gray-800 border-gray-800 text-gray-300'
+                            : 'bg-white hover:bg-gray-50 border-gray-300 text-gray-600'}`}
+                        style={{ borderRadius: '12px' }}
                       >
                         Cancel
                       </button>
@@ -2791,7 +2680,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
             </div>
 
             {/* Withdrawal Requests */}
-            <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+            <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
               <h3 className={`text-base font-bold uppercase tracking-wider mb-4 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 Agent Withdrawal Requests
               </h3>
@@ -2812,14 +2701,14 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                         <th className="pb-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-150 dark:divide-gray-755 text-gray-700 dark:text-gray-300">
+                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
                       {withdrawalsList.map((w: any) => (
                         <tr key={w.id}>
                           <td className="py-3">
                             <span className="font-bold">{w.agent_username}</span>
                             <div className="text-[10px] text-gray-500">{w.agent_email} ({w.agent_location})</div>
                           </td>
-                          <td className="py-3 font-bold text-emerald-500">RWF {parseFloat(w.amount).toLocaleString()}</td>
+                          <td className="py-3 font-bold text-red-600">RWF {parseFloat(w.amount).toLocaleString()}</td>
                           <td className="py-3 font-mono">{w.phone_number}</td>
                           <td className="py-3">{w.phone_name}</td>
                           <td className="py-3 text-gray-500">{new Date(w.created_at).toLocaleString()}</td>
@@ -2830,7 +2719,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                                 : w.status === 'rejected' 
                                 ? 'bg-red-500/10 border-red-500/20 text-red-500' 
                                 : 'bg-yellow-500/10 border-yellow-500/20 text-yellow-500'}`}
-                              style={{ borderRadius: '2px' }}
+                              style={{ borderRadius: '12px' }}
                             >
                               {w.status}
                             </span>
@@ -2840,15 +2729,15 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                               <div className="flex justify-end gap-1.5">
                                 <button
                                   onClick={() => handleApproveWithdrawal(w.id)}
-                                  className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold uppercase tracking-wider text-[9px]"
-                                  style={{ borderRadius: '2px' }}
+                                  className="px-2.5 py-1 bg-red-600 hover:bg-black text-white font-bold uppercase tracking-wider text-[9px]"
+                                  style={{ borderRadius: '12px' }}
                                 >
                                   Approve
                                 </button>
                                 <button
                                   onClick={() => handleRejectWithdrawal(w.id)}
-                                  className="px-2.5 py-1 bg-red-500 hover:bg-red-655 text-white font-bold uppercase tracking-wider text-[9px]"
-                                  style={{ borderRadius: '2px' }}
+                                  className="px-2.5 py-1 bg-red-500 hover:bg-red-600 text-white font-bold uppercase tracking-wider text-[9px]"
+                                  style={{ borderRadius: '12px' }}
                                 >
                                   Reject
                                 </button>
@@ -2864,7 +2753,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
             </div>
 
             {/* Registered Agents List */}
-            <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+            <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
               <h3 className={`text-base font-bold uppercase tracking-wider mb-4 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 Registered HafiConnect Agents
               </h3>
@@ -2885,7 +2774,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                         <th className="pb-3 text-right">Joined</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-150 dark:divide-gray-755 text-gray-700 dark:text-gray-300">
+                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
                       {agentsList.map((a: any) => (
                         <tr key={a.id}>
                           <td className="py-3">
@@ -2897,7 +2786,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                             <div className="text-[10px] text-gray-500">{a.phone_number || 'No Phone'}</div>
                           </td>
                           <td className="py-3 font-semibold">{a.location}</td>
-                          <td className="py-3 text-right font-extrabold text-emerald-500">RWF {parseFloat(a.balance).toLocaleString()}</td>
+                          <td className="py-3 text-right font-extrabold text-red-600">RWF {parseFloat(a.balance).toLocaleString()}</td>
                           <td className="py-3 text-right font-bold">{a.referrals_claimed}</td>
                           <td className="py-3 text-right">{a.withdrawals_count} requests</td>
                           <td className="py-3 text-right text-gray-500">{new Date(a.created_at).toLocaleDateString()}</td>
@@ -2916,33 +2805,33 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
           <div className="space-y-8 animate-fadeIn">
             {/* Metrics Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className={`p-6 border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+              <div className={`p-6 border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Total Users</p>
                     <h3 className={`text-2xl font-black mt-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{usersList.length}</h3>
                   </div>
-                  <div className={`p-3 border ${darkMode ? 'bg-gray-900/50 border-gray-700 text-gray-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`} style={{ borderRadius: '2px' }}>
+                  <div className={`p-3 border ${darkMode ? 'bg-gray-950/50 border-gray-800 text-gray-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`} style={{ borderRadius: '12px' }}>
                     <Users className="w-5 h-5" />
                   </div>
                 </div>
               </div>
 
-              <div className={`p-6 border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+              <div className={`p-6 border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Active Subscriptions</p>
-                    <h3 className="text-2xl font-black mt-1 text-emerald-500">
+                    <h3 className="text-2xl font-black mt-1 text-red-600">
                       {usersList.filter(u => u.subscription_status === 'active').length}
                     </h3>
                   </div>
-                  <div className={`p-3 border ${darkMode ? 'bg-emerald-950/20 border-emerald-800/30 text-emerald-455' : 'bg-emerald-50 border-emerald-100 text-emerald-600'}`} style={{ borderRadius: '2px' }}>
+                  <div className={`p-3 border ${darkMode ? 'bg-emerald-950/20 border-emerald-800/30 text-emerald-400' : 'bg-emerald-50 border-emerald-100 text-emerald-600'}`} style={{ borderRadius: '12px' }}>
                     <Shield className="w-5 h-5" />
                   </div>
                 </div>
               </div>
 
-              <div className={`p-6 border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+              <div className={`p-6 border ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Revenue (Latest Monthly)</p>
@@ -2953,7 +2842,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                         .toLocaleString()}
                     </h3>
                   </div>
-                  <div className={`p-3 border ${darkMode ? 'bg-blue-950/20 border-blue-800/30 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`} style={{ borderRadius: '2px' }}>
+                  <div className={`p-3 border ${darkMode ? 'bg-blue-950/20 border-blue-800/30 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`} style={{ borderRadius: '12px' }}>
                     <Save className="w-5 h-5" />
                   </div>
                 </div>
@@ -2961,10 +2850,10 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
             </div>
 
             {/* Search & Filters */}
-            <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+            <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
               <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="w-full md:w-1/3">
-                   <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+                   <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                     Search Users
                   </label>
                   <input
@@ -2974,14 +2863,14 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                     placeholder="Search by name, email or contact..."
                     className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                       ${darkMode 
-                        ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500 placeholder-gray-600' 
-                        : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600 placeholder-gray-400'}`}
-                    style={{ borderRadius: '2px' }}
+                        ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600 placeholder-gray-600' 
+                        : 'bg-white border-gray-300 text-gray-900 focus:border-red-600 placeholder-gray-400'}`}
+                    style={{ borderRadius: '12px' }}
                   />
                 </div>
 
                 <div className="w-full md:w-1/4">
-                   <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+                   <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                     Filter by Role
                   </label>
                   <select
@@ -2989,9 +2878,9 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                     onChange={(e) => setUserRoleFilter(e.target.value)}
                     className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                       ${darkMode 
-                        ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500' 
-                        : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600'}`}
-                    style={{ borderRadius: '2px' }}
+                        ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600' 
+                        : 'bg-white border-gray-300 text-gray-900 focus:border-red-600'}`}
+                    style={{ borderRadius: '12px' }}
                   >
                     <option value="all">All Roles</option>
                     <option value="customer">Customer</option>
@@ -3002,7 +2891,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                 </div>
 
                 <div className="w-full md:w-1/4">
-                   <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-655'}`}>
+                   <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                     Filter by Subscription
                   </label>
                   <select
@@ -3010,9 +2899,9 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                     onChange={(e) => setUserStatusFilter(e.target.value)}
                     className={`w-full px-3 py-2 border outline-none text-sm transition-colors
                       ${darkMode 
-                        ? 'bg-gray-900 border-gray-750 text-white focus:border-emerald-500' 
-                        : 'bg-white border-gray-300 text-gray-855 focus:border-emerald-600'}`}
-                    style={{ borderRadius: '2px' }}
+                        ? 'bg-gray-950 border-gray-800 text-white focus:border-red-600' 
+                        : 'bg-white border-gray-300 text-gray-900 focus:border-red-600'}`}
+                    style={{ borderRadius: '12px' }}
                   >
                     <option value="all">All Subscriptions</option>
                     <option value="active">Active Only</option>
@@ -3024,7 +2913,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
             </div>
 
             {/* Users Table */}
-            <div className={`border p-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '2px' }}>
+            <div className={`border p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'} shadow-sm`} style={{ borderRadius: '12px' }}>
               <div className="flex justify-between items-center mb-4">
                 <h3 className={`text-base font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                   User Registry
@@ -3033,9 +2922,9 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                   onClick={fetchUsers}
                   className={`px-3 py-1.5 border text-xs font-bold uppercase tracking-wider transition-colors
                     ${darkMode 
-                      ? 'bg-gray-900 border-gray-750 text-white hover:bg-gray-800' 
-                      : 'bg-white border-gray-300 text-gray-855 hover:bg-gray-50'}`}
-                  style={{ borderRadius: '2px' }}
+                      ? 'bg-gray-950 border-gray-800 text-white hover:bg-gray-800' 
+                      : 'bg-white border-gray-300 text-gray-900 hover:bg-gray-50'}`}
+                  style={{ borderRadius: '12px' }}
                 >
                   {fetchingUsers ? 'Refreshing...' : 'Refresh List'}
                 </button>
@@ -3058,7 +2947,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                         <th className="pb-3 text-right">Joined</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-150 dark:divide-gray-755 text-gray-700 dark:text-gray-300">
+                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
                       {usersList
                         .filter((user: any) => {
                           // Search filter
@@ -3112,7 +3001,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                                   ? user.roles.join(', ') 
                                   : String(user.roles || 'customer')}
                               </td>
-                              <td className="py-3.5 pr-2 max-w-xs break-words text-gray-500 dark:text-gray-450 leading-relaxed">
+                              <td className="py-3.5 pr-2 max-w-xs break-words text-gray-500 dark:text-gray-400 leading-relaxed">
                                 {formatAddress(user.address)}
                               </td>
                               <td className="py-3.5 text-center pr-2">
@@ -3122,7 +3011,7 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
                                     : user.subscription_status === 'expired' 
                                     ? 'bg-red-500/10 border-red-500/20 text-red-500' 
                                     : 'bg-gray-500/10 border-gray-500/20 text-gray-500'}`}
-                                  style={{ borderRadius: '2px' }}
+                                  style={{ borderRadius: '12px' }}
                                 >
                                   {user.subscription_status 
                                     ? `${user.subscription_status} (${user.plan_name || 'PLAN'})` 
@@ -3148,6 +3037,11 @@ if (!isPhaseEnabled('phase_1')) return null; // 👈 feature hidden until enable
               )}
             </div>
           </div>
+        )}
+
+        {/* Seller Categories Tab: what sellers choose from at sign-up */}
+        {activeTab === 'sellerCategories' && (
+          <AdminSellerCategories token={token} darkMode={darkMode} />
         )}
 
         {/* Reports Tab */}

@@ -488,13 +488,13 @@ const Login = () => {
               </Link>
             </div>
 
-            {/* Login as HafiConnect Agent */}
+            {/* Agents sign in above; new agents sign up through the normal registration */}
             <div className={`pt-2.5 border-t text-center ${darkMode ? 'border-white/10' : 'border-black/10'}`}>
               <Link
-                to="/agent/login"
+                to="/register?as=agent"
                 className="text-xs font-black uppercase tracking-wider transition-colors text-red-600 hover:text-red-700 hover:underline"
               >
-                Login as HafiConnect Agent →
+                Become a HafiConnect Agent →
               </Link>
             </div>
           </div>

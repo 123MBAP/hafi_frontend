@@ -5,6 +5,7 @@ import {
     AlertTriangle,
     Briefcase,
     CheckCircle,
+    Handshake,
     Plus,
     Shield,
     Store,
@@ -22,6 +23,8 @@ type RoleManagementProps = {
 };
 
 const allowedRoles = ["customer", "seller", "service_provider"];
+// Roles every account has; they are shown but cannot be removed.
+const DEFAULT_ROLES = ["customer", "agent"];
 
 export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManagementProps) {
     const { darkMode } = useDarkMode();
@@ -138,11 +141,17 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
     };
 
     const availableRoles = allowedRoles.filter(role => !currentRoles.includes(role));
+    // Business roles first; the default roles every account has (customer, agent) come last.
+    const orderedRoles = [
+        ...currentRoles.filter(role => !DEFAULT_ROLES.includes(role)),
+        ...DEFAULT_ROLES.filter(role => currentRoles.includes(role)),
+    ];
 
     const getRoleIcon = (role: string) => {
         switch (role) {
             case 'seller': return <Store className="w-5 h-5 text-purple-600 dark:text-purple-400" />;
             case 'service_provider': return <Briefcase className="w-5 h-5 text-blue-600 dark:text-blue-400" />;
+            case 'agent': return <Handshake className="w-5 h-5 text-[#E5252A]" />;
             default: return <User className="w-5 h-5 text-teal-600 dark:text-teal-400" />;
         }
     };
@@ -151,6 +160,7 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
         switch (role) {
             case 'seller': return "Sell products on the marketplace";
             case 'service_provider': return "Offer professional services";
+            case 'agent': return "Refer people to HafiConnect and earn rewards";
             default: return "Basic account access";
         }
     };
@@ -199,8 +209,8 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
     };
 
     const handleRemoveRoleClick = (role: string) => {
-        if (role === 'customer') {
-            notify('The customer role cannot be removed.');
+        if (DEFAULT_ROLES.includes(role)) {
+            notify(`The ${role} role comes with every account and cannot be removed.`);
             return;
         }
 
@@ -287,10 +297,11 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
             <div className="p-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {/* Active Roles */}
-                    {currentRoles.map(role => (
+                    {orderedRoles.map(role => (
                         <div 
                             key={role} 
-                            className={`p-5 rounded-xl border transition-all ${
+                            // Default roles (customer, agent) go after everything, including the "Add" cards.
+                            className={`p-5 rounded-xl border transition-all ${DEFAULT_ROLES.includes(role) ? 'order-last' : ''} ${
                                 darkMode 
                                     ? 'bg-gray-850 border-gray-800 hover:border-gray-700' 
                                     : 'bg-white border-[#E5E5E5] hover:border-[#E5252A]/40 shadow-xs'
@@ -371,7 +382,7 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
                                 </div>
                             )}
 
-                            {role !== "customer" && (
+                            {!DEFAULT_ROLES.includes(role) && (
                                 <button
                                     onClick={() => handleRemoveRoleClick(role)}
                                     className={`w-full py-2 rounded-lg border font-semibold text-xs transition-colors uppercase tracking-wider ${
@@ -386,7 +397,7 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
                                     </span>
                                 </button>
                             )}
-                            {role === "customer" && (
+                            {DEFAULT_ROLES.includes(role) && (
                                 <div 
                                     className={`w-full py-2 rounded-lg border text-center text-xs font-semibold uppercase tracking-wider ${
                                         darkMode ? 'border-gray-800 bg-gray-900 text-gray-500' : 'border-[#E5E5E5] bg-[#F5F5F5] text-[#666666]'

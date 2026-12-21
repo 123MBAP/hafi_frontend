@@ -18,6 +18,7 @@ import {
   Download,
   FileImage,
   FileVideo,
+  Handshake,
   HardDrive,
   Headphones,
   PieChart,
@@ -328,9 +329,10 @@ export default function AccountDashboard() {
 
   const { storage, plan, recent_uploads, user_profile } = data!;
 
-  // Check if the user is only a customer (no provider/seller roles)
+  // Check if the user is only a customer (no provider/seller roles). Every account also has the
+  // agent role, so 'customer' and 'agent' alone still count as a plain customer.
   const userRoles = user_profile?.roles || [];
-  const isPureCustomer = userRoles.length === 1 && userRoles.includes('customer');
+  const isPureCustomer = !userRoles.some((r: string) => r !== 'customer' && r !== 'agent');
 
   // Defensive plan status values
   const status = plan?.status ?? 'unknown';
@@ -348,7 +350,9 @@ export default function AccountDashboard() {
             { label: 'Account Dashboard' },
           ]}
           title="Account Dashboard"
-          subtitle="View and manage your active plan, storage metrics, agent referral rewards, and role configurations."
+          subtitle={isPureCustomer
+            ? 'Manage your roles. Add Seller or Service Provider to start selling or offering services.'
+            : 'View and manage your active plan, storage metrics, agent referral rewards, and role configurations.'}
           badge={user_profile?.shopping_type_name ? `Shop: ${user_profile.shopping_type_name}` : undefined}
           actions={
             !isPureCustomer ? (
@@ -389,8 +393,35 @@ export default function AccountDashboard() {
           </div>
         )}
 
+        {/* Accounts that are only customer + agent get just the role panel: plans, storage,
+            payments and referral rewards are for sellers and service providers. */}
+        {/* Agent Area: every account is an agent */}
+        {!isPureCustomer && (
+        <div id="agent" className="scroll-mt-24 p-6 mb-6 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="flex items-center flex-1 min-w-0">
+            <div className="p-2.5 rounded-lg bg-[#E5252A] text-white shrink-0">
+              <Handshake className="w-5 h-5" />
+            </div>
+            <div className="ml-3.5 min-w-0">
+              <h3 className="text-base font-bold uppercase tracking-tight text-[#151515] dark:text-white">
+                Agent Area
+              </h3>
+              <p className="text-xs text-[#666666] dark:text-zinc-400 mt-0.5">
+                Every HafiConnect account is also an agent. Bring people to HafiConnect, claim their referral codes and withdraw your earnings.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/dashboard/agent"
+            className="bg-[#E5252A] hover:bg-black text-white px-4 py-2.5 font-bold text-xs transition-colors flex items-center justify-center shadow-sm uppercase tracking-wider rounded-lg shrink-0"
+          >
+            Open Agent Area
+          </Link>
+        </div>
+        )}
+
         {/* Agent Referral Code Card */}
-        {data?.referral_code && (
+        {!isPureCustomer && data?.referral_code && (
           <div className="p-6 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/20 shadow-sm mb-6">
             <div className="flex items-center mb-4">
               <div className="p-2 rounded-lg bg-[#E5252A] text-white">
@@ -443,7 +474,7 @@ export default function AccountDashboard() {
         )}
 
         {/* Role Management Section */}
-        <div id="roles" className="mt-8 scroll-mt-24">
+        <div id="roles" className={`${isPureCustomer ? 'mt-2' : 'mt-8'} scroll-mt-24`}>
           <RoleManagement
             currentRoles={user_profile.roles || []}
             onRoleUpdate={() => window.location.reload()}
