@@ -400,10 +400,6 @@ export default function UpgradePlans() {
     );
   }
 
-  const calculatedAddedGb = convertToGB(storageAmount, storageUnit);
-  const calculatedUnitPrice = storagePricing?.price_per_gb_rwf ?? 500;
-  const calculatedTotalPrice = Math.round(calculatedAddedGb * calculatedUnitPrice);
-
   return (
     <div className={`min-h-screen ${pageBg}`}>
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-8">
@@ -671,13 +667,29 @@ export default function UpgradePlans() {
                             })()}
                           </div>
                           {primaryPlanActive ? (
-                            <Link
-                              to={`/storage-checkout?storage_amount=${storageAmount}&storage_unit=${storageUnit}&type=addon&price=${calculatedTotalPrice}&price_total=${calculatedTotalPrice}`}
-                              className={`mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold transition-colors ${storageAmount > 0 ? buttonPrimary : (darkMode ? 'bg-gray-700 text-gray-400' : 'bg-gray-200 text-gray-500')}`}
-                              style={{ pointerEvents: storageAmount > 0 ? 'auto' : 'none' }}
-                            >
-                              Purchase Add-on <ArrowRight className="w-4 h-4" />
-                            </Link>
+                            <>
+                              <button
+                                type="button"
+                                disabled={storageAmount <= 0}
+                                onClick={() => {
+                                  const planToRenew = visiblePlans.find(p => p.id === userPlanInfo?.current_plan?.id) || visiblePlans[0];
+                                  if (!planToRenew) return;
+                                  setSelectedPlanForRenewal(planToRenew);
+                                  setRenewAddonAmount(storageAmount);
+                                  setRenewAddonUnit(storageUnit);
+                                  setIsAddingMoreStorage(true);
+                                  setIsReducingStorage(false);
+                                  setRenewMessage(null);
+                                  setRenewalModalOpen(true);
+                                }}
+                                className={`mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold transition-colors ${storageAmount > 0 ? buttonPrimary : (darkMode ? 'bg-gray-700 text-gray-400' : 'bg-gray-200 text-gray-500')}`}
+                              >
+                                Add with Plan Renewal <ArrowRight className="w-4 h-4" />
+                              </button>
+                              <p className={`mt-2 text-xs ${subText}`}>
+                                Extra storage is paid together with your plan renewal. You will see the full price before you pay.
+                              </p>
+                            </>
                           ) : (
                             <div className="mt-4 w-full text-center px-4 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 text-gray-500">
                               Subscribe to a plan first

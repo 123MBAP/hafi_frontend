@@ -25,7 +25,6 @@ const MessagesCard = lazy(() => import("./components/DashboardParts/MessagesCard
 const PaymentCredentialsPage = lazy(() => import("./components/DashboardParts/PaymentCredentials"));
 const ProviderBookingsPage = lazy(() => import("./components/DashboardParts/ProviderBookingsPage"));
 const ProviderCustomizationRequests = lazy(() => import("./components/DashboardParts/ProviderCustomizationRequests"));
-const ProviderPayment = lazy(() => import("./components/DashboardParts/ProviderPayment"));
 const UpgradePlans = lazy(() => import("./components/DashboardParts/UpgradePlans"));
 const AccountDashboard = lazy(() => import("./pages/AccountDashboard"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
@@ -63,7 +62,6 @@ const Search = lazy(() => import("./pages/Search"));
 const SellerDashboardPage = lazy(() => import("./pages/SellerDashboardPage"));
 const ServiceBookingPage = lazy(() => import("./pages/ServiceBooking"));
 const ServiceDetailPage = lazy(() => import("./pages/ServiceDetailPage"));
-const StorageCheckout = lazy(() => import("./pages/StorageCheckout"));
 const Updates = lazy(() => import("./pages/UpdatesPage"));
 const VerifyEmailAuto = lazy(() => import("./pages/VerifyEmailAuto"));
 const VerifyEmailForm = lazy(() => import("./pages/VerifyEmailForm"));
@@ -228,10 +226,10 @@ const App: React.FC = () => {
                       </ProtectedRoute>
                     }
                   />
-                  <Route path="/checkout" element={<ProviderPayment />} />
+                  <Route path="/checkout" element={<Navigate to="/dashboard/upgrade" replace />} />
                   <Route
                     path="/storage-checkout"
-                    element={<StorageCheckout />}
+                    element={<Navigate to="/dashboard/upgrade" replace />}
                   />
                   <Route path="/admin/login" element={<AdminLogin />} />
                   <Route
