@@ -58,7 +58,10 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
   // Agents who don't also sell or offer services go to their agent area, not the provider dashboard.
   const isAgentCustomer = roles.includes('agent') && !roles.some((r: string) => ['seller', 'service_provider', 'admin'].includes(r));
   const dashboardPath = isAgentCustomer ? '/dashboard/agent' : '/dashboard';
-  const dashboardLabel = isAgentCustomer ? 'Agent Dashboard' : 'Provider Dashboard';
+  const dashboardLabel = isAgentCustomer ? 'Agent Dashboard' : 'My Dashboard';
+  // Where the always-visible "My Dashboard" link in the header goes.
+  const myDashboardPath = roles.includes('admin') ? '/admin/dashboard' : dashboardPath;
+  const isDashboardActive = isLoggedIn && /^\/(admin\/)?dashboard(\/|$)/.test(location.pathname);
   const { darkMode, toggleDarkMode } = useDarkMode();
   const { isPhaseEnabled } = usePhases();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -521,14 +524,14 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
         {/* ── Desktop Primary Navigation Row (Clean Single Row) ── */}
         <div className={`border-t ${darkMode ? 'border-zinc-850 bg-[#0A0A0A]' : 'border-gray-100 bg-[#F5F5F5]/60'}`}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-            <nav className="flex items-center space-x-1 sm:space-x-2 overflow-x-auto py-1">
+            <nav className="flex items-center space-x-1 xl:space-x-2 overflow-x-auto py-1">
               {primaryNavItems.map((item) => {
                 const active = isNavActive(item.path);
                 return (
                   <Link
                     key={item.path}
                     to={item.path}
-                    className={`relative px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap rounded-md ${
+                    className={`relative px-2 xl:px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap rounded-md ${
                       active
                         ? 'text-[#E5252A] font-extrabold'
                         : darkMode
@@ -548,8 +551,24 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
               })}
             </nav>
 
+            {isLoggedIn && (
+              <Link
+                to={myDashboardPath}
+                aria-label="My Dashboard"
+                aria-current={isDashboardActive ? 'page' : undefined}
+                className={`ml-3 lg:ml-auto lg:mr-3 shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E5252A] text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
+                  isDashboardActive
+                    ? 'bg-[#E5252A] text-white'
+                    : `hover:bg-[#E5252A] hover:text-white ${darkMode ? 'text-red-400' : 'text-[#E5252A]'}`
+                }`}
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                <span><span className="hidden xl:inline">My </span>Dashboard</span>
+              </Link>
+            )}
+
             {/* Secondary Destinations on the right */}
-            <div className="hidden lg:flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <div className="hidden lg:flex shrink-0 items-center space-x-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               <Link
                 to="/real-estate/commissioners"
                 className={`px-3 py-1.5 rounded-md transition-colors hover:text-[#E5252A] ${
@@ -600,8 +619,8 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
         </div>
 
         {/* Mobile Search Bar */}
-        <div className="px-4 pb-3">
-          <form onSubmit={handleSearchSubmit} className="relative">
+        <div className="px-4 pb-3 flex items-center gap-2">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0">
             <div
               className={`flex items-center rounded-lg border px-3 py-1.5 ${
                 darkMode ? 'bg-zinc-900 border-zinc-800' : 'bg-[#F5F5F5] border-gray-200'
@@ -640,6 +659,19 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
               </div>
             )}
           </form>
+          {isLoggedIn && (
+            <Link
+              to={myDashboardPath}
+              aria-label="My Dashboard"
+              aria-current={isDashboardActive ? 'page' : undefined}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-[#E5252A] text-xs font-bold transition-colors ${
+                isDashboardActive ? 'bg-[#E5252A] text-white' : darkMode ? 'text-red-400' : 'text-[#E5252A]'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              Dashboard
+            </Link>
+          )}
         </div>
 
         {/* Mobile Sidebar Drawer */}
