@@ -17,6 +17,7 @@ import AirtelIcon from "../../pages/images/airtel_logo.png";
 import MastercardIcon from "@/assets/images/master_card.png";
 import VisaIcon from "@/assets/images/visa.png";
 import { API_BASE } from '../../api/apiClient';
+import { formatRwandaPhone, parseRwandaPhone } from '../../utils/rwandaPhone';
 
 
 type DbPlan = {
@@ -328,20 +329,11 @@ export default function UpgradePlans() {
   });
 
   // Format phone number
-  const formatPhoneNumber = (value: string) => {
-    const digits = value.replace(/\D/g, "");
-    const limited = digits.slice(0, 10);
-    if (limited.length <= 3) return limited;
-    if (limited.length <= 6) return `${limited.slice(0, 3)} ${limited.slice(3)}`;
-    return `${limited.slice(0, 3)} ${limited.slice(3, 6)} ${limited.slice(6)}`;
-  };
-
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement>,
     networkType: 'mtn' | 'airtel'
   ) => {
-    const raw = e.target.value.replace(/\D/g, "");
-    const formatted = formatPhoneNumber(raw);
+    const formatted = formatRwandaPhone(e.target.value);
     setFormData((prev) => ({
       ...prev,
       [networkType + 'Phone']: formatted,
@@ -800,15 +792,12 @@ export default function UpgradePlans() {
       {renewalModalOpen && selectedPlanForRenewal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
           <div 
-            className={`w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 border shadow-2xl rounded-xl ${darkMode ? 'bg-gray-950 border-gray-800 text-white' : 'bg-white border-[#E5E5E5] text-black'}`}
+            className={`w-full max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-5 border shadow-2xl rounded-xl ${darkMode ? 'bg-gray-950 border-gray-800 text-white' : 'bg-white border-[#E5E5E5] text-black'}`}
            
           >
-            <div className="flex items-start justify-between gap-4 mb-5">
+            <div className="flex items-start justify-between gap-4 mb-3">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-red-600/30 bg-red-600/10 text-red-600 text-[10px] font-bold uppercase tracking-wider mb-2">
-                  Selected plan
-                </div>
-                <h3 className="text-lg sm:text-xl font-extrabold uppercase tracking-tight">
+                <h3 className="text-base sm:text-lg font-extrabold uppercase tracking-tight">
                   Complete your subscription
                 </h3>
                 <p className={`text-xs mt-1 ${mutedText}`}>
@@ -829,11 +818,11 @@ export default function UpgradePlans() {
 
             <div className="space-y-4">
               {/* Plan Summary */}
-              <div className={`p-4 sm:p-5 border rounded-xl ${cardBase}`}>
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className={`p-3 border rounded-xl ${cardBase}`}>
+                <div className="flex items-start justify-between gap-3">
                   <div>
                     <h4 className="text-base font-bold">{selectedPlanForRenewal.display_name}</h4>
-                    <div className="mt-1 text-2xl font-bold">
+                    <div className="text-xl font-bold whitespace-nowrap">
                       {selectedPlanForRenewal.monthly_fee.toLocaleString()} <span className="text-sm font-normal text-gray-400">RWF / month</span>
                     </div>
                     <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-zinc-100 dark:bg-zinc-900 border border-black/10 dark:border-white/10">
@@ -841,14 +830,14 @@ export default function UpgradePlans() {
                     </div>
                   </div>
                   {addonGb > 0 && (
-                    <div className={`text-left sm:text-right text-xs ${mutedText}`}>
+                    <div className={`text-right text-xs ${mutedText}`}>
                       <div className="font-semibold">Existing storage add-on</div>
                       <div className="mt-1">{formatStorage(addonGb)} · {(addonGb * (storagePricing?.price_per_gb_rwf ?? 500)).toLocaleString()} RWF</div>
                     </div>
                   )}
                 </div>
                 {selectedPlanForRenewal.feature_list.length > 0 && (
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
+                  <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 pt-3 border-t border-gray-200 dark:border-gray-800">
                     {selectedPlanForRenewal.feature_list.slice(0, 4).map((feature, idx) => (
                       <li key={idx} className="flex items-center gap-2 text-xs">
                         <Check className="w-3.5 h-3.5 text-red-600 shrink-0" />
@@ -860,7 +849,7 @@ export default function UpgradePlans() {
               </div>
 
               {/* Add/Reduce Storage Options */}
-              <div className={`space-y-3 p-4 border rounded-xl ${cardBase}`}>
+              <div className={`space-y-2 p-3 border rounded-xl ${cardBase}`}>
                 <div>
                   <h4 className="text-sm font-bold uppercase tracking-wider">Storage options<span className="text-red-600">.</span></h4>
                   <p className={`text-xs mt-1 ${mutedText}`}>Adjust your storage before confirming payment.</p>
@@ -1067,7 +1056,7 @@ export default function UpgradePlans() {
                 const total = planFee + addonFee;
                 const isPaymentReady = selectedMethod === 'card'
                   ? true
-                  : Boolean((selectedMethod === 'mtn' ? formData.mtnPhone : formData.airtelPhone).replace(/\D/g, ''));
+                  : Boolean(parseRwandaPhone(selectedMethod === 'mtn' ? formData.mtnPhone : formData.airtelPhone));
                 const paymentDashboard = user?.roles?.includes('service_provider')
                   ? '/dashboard/provider'
                   : '/dashboard/seller';
@@ -1100,7 +1089,7 @@ export default function UpgradePlans() {
                     const activePhone = method === 'mtn' || method === 'airtel'
                       ? (method === 'mtn' ? formData.mtnPhone : formData.airtelPhone)
                       : '';
-                    const cleanPhone = activePhone.replace(/\D/g, '');
+                    const cleanPhone = parseRwandaPhone(activePhone) ?? '';
                     if (method !== 'card' && !cleanPhone) throw new Error('Please enter a valid phone number');
 
                     const res = await fetch(`${API_BASE}/api/provider/upgrade/combined/momo/initiate`, {
@@ -1140,173 +1129,119 @@ export default function UpgradePlans() {
 
                 return (
                   <div className="space-y-4">
-                    <div className="p-3 border border-red-600/25 bg-red-600/5 text-red-600 flex justify-between items-center">
-                      <span className="font-extrabold uppercase text-xs tracking-wider">Total Combined Price</span>
+                    <div className="px-3 py-2.5 border border-red-600/25 bg-red-600/5 text-red-600 rounded-lg flex justify-between items-center">
+                      <span className="font-extrabold uppercase text-xs tracking-wider">Total to pay</span>
                       <div className="text-right">
                         <div className="text-xl font-black">{total.toLocaleString()} RWF</div>
                         {totalAddonGb > 0 && (
-                          <div className="text-[10px] opacity-80">Incl. {totalAddonGb.toFixed(2)} GB Storage</div>
+                          <div className="text-xs">Incl. {totalAddonGb.toFixed(2)} GB Storage</div>
                         )}
                       </div>
                     </div>
 
-                    {/* Payment method selector and details */}
-                    <div className="mb-8">
-                      <label className={`block text-[10px] font-bold uppercase tracking-wider mb-3 ${subText}`}>
-                        Choose Payment Method
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {/* Payment method: three small cards in one row at every screen size */}
+                    <div>
+                      <div id="payment-method-label" className={`text-xs font-bold uppercase tracking-wider mb-2 ${mutedText}`}>
+                        Pay with
+                      </div>
+                      <div role="radiogroup" aria-labelledby="payment-method-label" className="grid grid-cols-3 gap-2 sm:gap-3">
                         {([
-                          { id: 'mtn' as const, label: 'MTN MoMo', icon: MtnIcon, header: 'bg-yellow-400', active: 'border-yellow-500 bg-yellow-50 dark:bg-yellow-900/20' },
-                          { id: 'airtel' as const, label: 'Airtel Money', icon: AirtelIcon, header: 'bg-red-500', active: 'border-red-500 bg-red-50 dark:bg-red-900/20' }
-                        ]).map((method) => (
-                          <button
-                            key={method.id}
-                            type="button"
-                            onClick={() => setSelectedMethod(method.id)}
-                            className={`w-full h-full min-w-0 overflow-hidden border text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                              selectedMethod === method.id
-                                ? `${method.active} ring-2 ring-offset-1 ${darkMode ? 'ring-offset-black' : 'ring-offset-white'}`
-                                : `${darkMode ? 'border-white/20 bg-black' : 'border-black bg-white'}`
-                            }`}
-                            style={{ borderRadius: '6px' }}
-                          >
-                            <div className={`px-4 py-3 text-center text-white font-semibold ${method.header}`}>
-                              {method.label}
-                            </div>
-                            <div className="p-4 flex min-h-[190px] flex-1 flex-col items-center justify-between">
-                              <div className={`w-24 h-24 rounded-full flex items-center justify-center ${method.id === 'mtn' ? (darkMode ? 'bg-yellow-900/40' : 'bg-yellow-100') : (darkMode ? 'bg-red-900/40' : 'bg-red-100')}`}>
-                                <img src={method.icon} alt={method.label} className="w-16 h-16 object-contain" />
-                              </div>
-                              <span className={`px-8 py-2 border rounded-full text-sm ${
-                                selectedMethod === method.id
-                                  ? 'border-red-600 bg-red-600 text-white'
-                                  : darkMode ? 'border-white/30 text-white/70' : 'border-black/30 text-black/70'
-                              }`}>
-                                {selectedMethod === method.id ? 'Selected' : 'Select'}
+                          { id: 'mtn' as const, label: 'MTN MoMo', icons: [MtnIcon], active: 'border-yellow-500 bg-yellow-400/15', badge: 'bg-yellow-500 text-black' },
+                          { id: 'airtel' as const, label: 'Airtel Money', icons: [AirtelIcon], active: 'border-red-500 bg-red-500/10', badge: 'bg-red-600 text-white' },
+                          { id: 'card' as const, label: 'Card', icons: [VisaIcon, MastercardIcon], active: 'border-blue-500 bg-blue-500/10', badge: 'bg-blue-600 text-white' }
+                        ]).map((method) => {
+                          const isSelected = selectedMethod === method.id;
+                          return (
+                            <button
+                              key={method.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              onClick={() => {
+                                setSelectedMethod(method.id);
+                                setRenewMessage((message) => (message?.startsWith('❌') ? null : message));
+                              }}
+                              disabled={renewLoading}
+                              className={`relative min-w-0 flex flex-col items-center gap-1.5 px-1 py-2.5 border-2 rounded-lg transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5252A] ${
+                                isSelected
+                                  ? method.active
+                                  : darkMode ? 'border-gray-700 bg-gray-900 hover:border-gray-500' : 'border-[#E5E5E5] bg-white hover:border-gray-400'
+                              }`}
+                            >
+                              {isSelected && (
+                                <span className={`absolute top-1 right-1 w-4 h-4 rounded-full flex items-center justify-center ${method.badge}`}>
+                                  <Check className="w-3 h-3" strokeWidth={3} />
+                                </span>
+                              )}
+                              <span className="h-9 flex items-center justify-center gap-1">
+                                {method.icons.map((icon) => (
+                                  <img key={icon} src={icon} alt="" className={`object-contain rounded ${method.icons.length > 1 ? 'w-8 h-6 bg-white p-0.5' : 'h-9 w-12'}`} />
+                                ))}
                               </span>
-                            </div>
-                          </button>
-                        ))}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedMethod('card');
-                            void initiatePayment('card');
-                          }}
-                          disabled={renewLoading}
-                          className={`w-full h-full min-w-0 overflow-hidden border text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                            selectedMethod === 'card'
-                              ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 ring-2 ring-blue-500 ring-offset-1'
-                              : `${darkMode ? 'border-white/20 bg-black' : 'border-black bg-white'}`
-                          }`}
-                          style={{ borderRadius: '6px' }}
-                        >
-                          <div className="px-4 py-3 text-center text-white font-semibold bg-blue-600">
-                            Card Payment
-                          </div>
-                          <div className="p-4 flex min-h-[190px] flex-1 flex-col items-center justify-between">
-                            <div className={`w-24 h-24 rounded-full flex items-center justify-center gap-1 ${darkMode ? 'bg-blue-900/40' : 'bg-blue-100'}`}>
-                              <img src={VisaIcon} alt="Visa" className="w-10 h-7 object-contain" />
-                              <img src={MastercardIcon} alt="Mastercard" className="w-10 h-7 object-contain" />
-                            </div>
-                            <span className={`px-8 py-2 border rounded-full text-sm ${darkMode ? 'border-white/30 text-white/70' : 'border-black/30 text-black/70'}`}>
-                              {renewLoading ? 'Opening...' : 'Select'}
-                            </span>
-                          </div>
-                        </button>
+                              <span className="text-xs sm:text-sm font-bold leading-tight text-center">{method.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
-                    <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 mt-12 pt-8 mb-12 border-t ${darkMode ? 'border-gray-800' : 'border-gray-200'}`}>
-                      {selectedMethod !== 'card' && (
-                        <div className="md:col-span-2">
-                          <label className={`block text-[10px] font-bold uppercase tracking-wider mb-2 ${subText}`}>
-                            {selectedMethod === 'mtn' ? 'MTN' : 'Airtel'} mobile money number
-                          </label>
-                          <div className="relative">
-                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                              <span className={`text-sm ${subText}`}>+250</span>
-                            </div>
-                            <input
-                              type="text"
-                              placeholder={selectedMethod === 'mtn' ? '078 123 4567' : '073 123 4567'}
-                              value={selectedMethod === 'mtn' ? formData.mtnPhone : formData.airtelPhone}
-                              onChange={(e) => handleInputChange(e, selectedMethod)}
-                              className={`w-full pl-14 pr-3 py-3 text-sm border outline-none ${inputBase}`}
-                              aria-label={`${selectedMethod === 'mtn' ? 'MTN' : 'Airtel'} phone number`}
-                            />
-                          </div>
+                    {selectedMethod !== 'card' ? (
+                      <div>
+                        <label htmlFor="payment-phone" className="block text-sm font-bold mb-1.5">
+                          {selectedMethod === 'mtn' ? 'MTN' : 'Airtel'} phone number
+                        </label>
+                        <div className={`flex items-stretch border-2 rounded-lg overflow-hidden transition-colors focus-within:border-[#E5252A] ${darkMode ? 'border-gray-500 bg-gray-900' : 'border-gray-400 bg-white'}`}>
+                          <span className={`flex items-center px-3 text-lg font-bold border-r-2 ${darkMode ? 'bg-gray-800 border-gray-500 text-gray-200' : 'bg-gray-100 border-gray-300 text-gray-700'}`}>
+                            +250
+                          </span>
+                          <input
+                            id="payment-phone"
+                            type="tel"
+                            inputMode="numeric"
+                            autoComplete="tel"
+                            placeholder={selectedMethod === 'mtn' ? '078 123 4567' : '073 123 4567'}
+                            value={selectedMethod === 'mtn' ? formData.mtnPhone : formData.airtelPhone}
+                            onChange={(e) => handleInputChange(e, selectedMethod)}
+                            className={`flex-1 min-w-0 px-3 py-3 text-xl font-bold tracking-wide bg-transparent border-0 outline-none focus:ring-0 placeholder:font-normal ${darkMode ? 'text-white placeholder:text-gray-500' : 'text-black placeholder:text-gray-400'}`}
+                          />
+                          {isPaymentReady && (
+                            <span className="flex items-center pr-3 text-green-600" title="Number complete">
+                              <Check className="w-5 h-5" strokeWidth={3} />
+                            </span>
+                          )}
                         </div>
-                      )}
-                    </div>
+                        <p className={`mt-1 text-xs ${mutedText}`}>
+                          {selectedMethod === 'mtn' ? 'Type 078 123 4567 or 781 234 567.' : 'Type 073 123 4567 or 731 234 567.'}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className={`text-sm ${mutedText}`}>
+                        You will enter your card details on XentriPay's secure page.
+                      </p>
+                    )}
 
                     {renewMessage && (
-                      <div className={`p-3 border text-xs font-semibold ${
-                        renewMessage.includes('initiated') || renewMessage.startsWith('✅') || renewMessage.startsWith('⏳')
-                          ? 'bg-red-600/10 border-red-600/20 text-red-600' 
-                          : 'bg-red-500/10 border-red-500/20 text-red-500'}`} 
-                       
+                      <div role="status" className={`p-3 border rounded-lg text-sm font-semibold ${
+                        renewMessage.startsWith('⏳')
+                          ? `bg-amber-500/10 border-amber-500/40 ${darkMode ? 'text-amber-300' : 'text-amber-800'}`
+                          : renewMessage.startsWith('✅')
+                            ? `bg-green-500/10 border-green-500/40 ${darkMode ? 'text-green-300' : 'text-green-800'}`
+                            : `bg-red-500/10 border-red-500/40 ${darkMode ? 'text-red-400' : 'text-red-700'}`}`}
                       >
                         {renewMessage}
                       </div>
                     )}
                     {/* Actions */}
-                    <div className="flex flex-col-reverse sm:flex-row gap-3 pt-3">
-                      {selectedMethod !== 'card' && <button
-                        onClick={async () => {
-                          setRenewMessage(null);
-                          setRenewLoading(true);
-                          setRenewMessage('⏳ Initiating payment...');
-                          try {
-                            if (!selectedPlanForRenewal.id) throw new Error('Please select a plan');
-                            const activePhone = selectedMethod === 'mtn' || selectedMethod === 'airtel'
-                              ? (selectedMethod === 'mtn' ? formData.mtnPhone : formData.airtelPhone)
-                              : '';
-                            const cleanPhone = activePhone.replace(/\D/g, "");
-                            if (!cleanPhone) throw new Error('Please enter a valid phone number');
-
-                            const body = {
-                              plan_id: selectedPlanForRenewal.id,
-                              phone: cleanPhone,
-                              provider: selectedMethod,
-                              payment_method: 'momo',
-                              addon_gb: changeGb,
-                              addon_gb_total: totalAddonGb,
-                              price_per_gb: storagePricing?.price_per_gb_rwf ?? 500,
-                            };
-                            const res = await fetch(`${API_BASE}/api/provider/upgrade/combined/momo/initiate`, {
-                              method: 'POST',
-                              headers: {
-                                'Content-Type': 'application/json',
-                                Authorization: `Bearer ${token}`
-                              },
-                              body: JSON.stringify(body)
-                            });
-                            if (!res.ok) {
-                              const errData = await res.json();
-                              throw new Error(errData.error || `HTTP ${res.status}`);
-                            }
-                            const data = await res.json();
-                            const referenceId = data?.data?.referenceId;
-                            setRenewMessage(`⏳ Payment is pending. Approve the payment on your phone. Phone: +250 ${cleanPhone}`);
-                            if (referenceId) void waitForPaymentCompletion(referenceId);
-                            // Keep the modal open while XentriPay waits for the customer's approval.
-                            // The webhook will update the transaction and subscription asynchronously.
-                          } catch (e: any) {
-                            setRenewMessage(`❌ ${e?.message || 'Failed to initiate renewal'}`);
-                          } finally {
-                            setRenewLoading(false);
-                          }
-                        }}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void initiatePayment(selectedMethod)}
                         disabled={renewLoading || !isPaymentReady || renewMessage?.startsWith('⏳') === true}
-                        className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold transition-colors ${buttonPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}
+                        className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-base font-bold transition-colors ${buttonPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}
                        
                       >
-                        {renewLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : renewMessage?.startsWith('⏳') ? 'Payment Pending' : 'Confirm & Pay'}
+                        {renewLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : renewMessage?.startsWith('⏳') ? 'Payment Pending' : `Pay ${total.toLocaleString()} RWF`}
                       </button>
-                      }
                       <button
                         type="button"
                         onClick={() => {
@@ -1315,7 +1250,7 @@ export default function UpgradePlans() {
                           setRenewMessage(null);
                         }}
                         disabled={renewLoading}
-                        className={`px-5 py-2.5 text-sm font-semibold transition-colors
+                        className={`px-4 py-3 text-sm font-semibold transition-colors
                           ${buttonSecondary}`}
                        
                       >
