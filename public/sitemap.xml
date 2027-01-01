@@ -21,11 +21,6 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://haficonnect.voltaleltd.com/shops</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
     <loc>https://haficonnect.voltaleltd.com/made-in-rwanda</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
