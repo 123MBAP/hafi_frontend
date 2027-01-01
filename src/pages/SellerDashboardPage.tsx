@@ -782,14 +782,14 @@ export default function SellerDashboardPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? "text-white/80" : "text-black/70"}`}>Price ($)</label>
+                                <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? "text-white/80" : "text-black/70"}`}>Price (RWF)</label>
                                 <input
                                   type="number"
                                   value={productForms[cid]?.price || ""}
                                   onChange={(e) => handleInput(cid, "price", e.target.value)}
                                   className={`w-full p-2.5 rounded-lg border text-sm ${darkMode ? "bg-gray-800 border-gray-700 text-white placeholder-gray-500" : "bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400"} focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
                                  
-                                  placeholder="29.99"
+                                  placeholder="e.g., 25000"
                                 />
                               </div>
                               <div>
@@ -1132,7 +1132,7 @@ export default function SellerDashboardPage() {
                 {/* Price and Pricing Unit */}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs uppercase font-bold tracking-wider mb-1">Price ($)</label>
+                    <label className="block text-xs uppercase font-bold tracking-wider mb-1">Price (RWF)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1649,7 +1649,7 @@ function ProductCard({ product, darkMode, onUpdate, onEdit }: { product: Product
           </p>
           <p className="font-bold text-sm text-red-600 flex items-center justify-between">
             <span>
-              ${product.price}
+              RWF {Number(product.price).toLocaleString("en-US")}
               <span className={`text-[11px] font-normal ${darkMode ? 'text-white/70' : 'text-black/60'} ml-1`}>
                 / {product.pricing_unit || 'Item'}
               </span>
