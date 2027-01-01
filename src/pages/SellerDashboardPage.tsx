@@ -662,7 +662,7 @@ export default function SellerDashboardPage() {
                 {group.items.length === 0 ? (
                   <p className="text-xs text-[#666666] dark:text-white/50">No sub-categories yet.</p>
                 ) : (
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                     {group.items.map(cat => (
                         <button
                           key={cat.id}
