@@ -177,24 +177,7 @@ export default function UpgradePlans() {
  
   const { darkMode } = useDarkMode();
   const { token, user } = useAuth();
-  const visiblePlans = useMemo(() => {
-    const isSeller = user?.roles?.includes('seller');
-    const shoppingTypeKey = (userPlanInfo as any)?.shopping_type_key || null;
-    const shoppingTypeName = (userPlanInfo as any)?.shopping_type_name || null;
-    const isCustomSeller = isSeller && (
-      (shoppingTypeKey && shoppingTypeKey !== 'other') ||
-      (shoppingTypeName && shoppingTypeName.toLowerCase() !== 'other')
-    );
-
-    return adminPlans.filter(plan => {
-      if (!plan.is_active) return false;
-      if (isCustomSeller) {
-        return plan.name === 'PREMIUM_SHOP';
-      } else {
-        return plan.name !== 'PREMIUM_SHOP';
-      }
-    });
-  }, [adminPlans, userPlanInfo, user]);
+  const visiblePlans = useMemo(() => adminPlans.filter(plan => plan.is_active), [adminPlans]);
 
   const pageBg = darkMode ? "bg-black text-white" : "bg-[#F5F5F5] text-[#151515]";
   const cardBase = darkMode ? "bg-gray-900 border-gray-800 rounded-xl" : "bg-white border-[#E5E5E5] rounded-xl";
