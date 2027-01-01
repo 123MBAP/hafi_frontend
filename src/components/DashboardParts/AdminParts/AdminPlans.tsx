@@ -4,7 +4,7 @@ import { API_BASE } from "@/api/apiClient";
 import { useDarkMode } from "@/context/DarkMode";
 import { 
   Package, 
-  DollarSign, 
+  Banknote, 
   Database, 
   Upload, 
   BarChart3, 
@@ -47,10 +47,28 @@ interface Plan {
   fee: number;
 }
 
+// Storage prices in RWF per GB
 interface StoragePricing {
-  price_per_gb_monthly: number;
-  price_per_gb_yearly: number;
+  monthly: number;
+  yearly: number;
 }
+
+// The backend stores storage prices in thousands of RWF with two decimals and multiplies
+// by 1000 when charging customers, so prices can only change in steps of 10 RWF.
+const STORAGE_PRICE_UNIT = 1000;
+const STORAGE_PRICE_STEP = 10;
+
+function toStoragePricing(row: { price_per_gb_monthly: unknown; price_per_gb_yearly: unknown }): StoragePricing {
+  return {
+    monthly: Math.round(Number(row.price_per_gb_monthly) * STORAGE_PRICE_UNIT),
+    yearly: Math.round(Number(row.price_per_gb_yearly) * STORAGE_PRICE_UNIT),
+  };
+}
+
+const isValidStoragePrice = (value: string) =>
+  value.trim() !== "" && Number(value) >= 0 && Number(value) % STORAGE_PRICE_STEP === 0;
+
+const formatRwf = (value: unknown) => `RWF ${(Number(value) || 0).toLocaleString("en-US")}`;
 
 // Features may arrive as an array, a JSON string, or legacy comma separated text
 function toFeatureList(raw: unknown): string[] {
@@ -67,10 +85,10 @@ function toFeatureList(raw: unknown): string[] {
 
 export default function AdminPlansPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [storagePricing, setStoragePricing] = useState<StoragePricing>({
-    price_per_gb_monthly: 2.99,
-    price_per_gb_yearly: 29.99
-  });
+  const [storagePricing, setStoragePricing] = useState<StoragePricing | null>(null);
+  const [pricingError, setPricingError] = useState(false);
+  // Values being typed while in edit mode; null means view mode
+  const [pricingDraft, setPricingDraft] = useState<{ monthly: string; yearly: string } | null>(null);
   
   const [form, setForm] = useState({
     name: "",
@@ -98,27 +116,33 @@ export default function AdminPlansPage() {
   // ✅ Fetch storage pricing
   async function fetchStoragePricing() {
     if (!token) return;
+    setPricingError(false);
     try {
       const res = await fetch(`${API_BASE}/api/admin/storage-pricing`, {
         headers: {
           "Authorization": `Bearer ${token}`,
         },
       });
-      if (res.ok) {
-        const data = await res.json();
-        setStoragePricing({
-          price_per_gb_monthly: data.price_per_gb_monthly,
-          price_per_gb_yearly: data.price_per_gb_yearly,
-        });
-      }
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      setStoragePricing(toStoragePricing(await res.json()));
     } catch {
-      // Handled silently
+      setPricingError(true);
     }
   }
 
+  function startEditingPricing() {
+    if (!storagePricing) return;
+    setPricingDraft({ monthly: String(storagePricing.monthly), yearly: String(storagePricing.yearly) });
+  }
+
   // ✅ Update storage pricing
-  async function updateStoragePricing() {
-    if (!token) return;
+  async function updateStoragePricing(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !pricingDraft) return;
+    if (!isValidStoragePrice(pricingDraft.monthly) || !isValidStoragePrice(pricingDraft.yearly)) {
+      notify.warning(`Prices must be 0 or more, in steps of ${STORAGE_PRICE_STEP} RWF`);
+      return;
+    }
     setIsSubmitting(true);
     try {
       const res = await fetch(`${API_BASE}/api/admin/storage-pricing`, {
@@ -127,20 +151,18 @@ export default function AdminPlansPage() {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
         },
-        body: JSON.stringify(storagePricing),
+        body: JSON.stringify({
+          price_per_gb_monthly: Number(pricingDraft.monthly) / STORAGE_PRICE_UNIT,
+          price_per_gb_yearly: Number(pricingDraft.yearly) / STORAGE_PRICE_UNIT,
+        }),
       });
-      if (res.ok) {
-        // Show success animation
-        const button = document.getElementById('save-pricing-btn');
-        if (button) {
-          button.classList.add('animate-success');
-          setTimeout(() => button.classList.remove('animate-success'), 2000);
-        }
-      } else {
-        throw new Error("Failed to update pricing");
-      }
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body) throw new Error(body?.error || `Request failed (${res.status})`);
+      setStoragePricing(toStoragePricing(body));
+      setPricingDraft(null);
+      notify.success("Storage pricing saved");
     } catch (err) {
-      console.error("Error updating storage pricing:", err);
+      notify.error(`Could not save storage pricing: ${err instanceof Error ? err.message : "please try again"}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -363,7 +385,7 @@ export default function AdminPlansPage() {
             }`}
             style={{ borderRadius: '12px' }}
           >
-            <DollarSign className="w-4 h-4" />
+            <Banknote className="w-4 h-4" />
             <span>Storage Pricing</span>
           </button>
         </div>
@@ -538,7 +560,7 @@ export default function AdminPlansPage() {
                   <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
                     darkMode ? 'text-red-400' : 'text-red-700'
                   }`}>
-                    <DollarSign className="w-4 h-4 mr-2" />
+                    <Banknote className="w-4 h-4 mr-2" />
                     Pricing Configuration
                   </h3>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -546,16 +568,17 @@ export default function AdminPlansPage() {
                       <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${
                         darkMode ? 'text-gray-300' : 'text-gray-700'
                       }`}>
-                        Monthly Price ($)
+                        Monthly Price (RWF)
                       </label>
                       <div className="relative">
-                        <DollarSign className={`absolute left-3 top-3 w-5 h-5 ${
+                        <Banknote className={`absolute left-3 top-3 w-5 h-5 ${
                           darkMode ? 'text-red-600' : 'text-red-600'
                         }`} />
                         <input
                           type="number"
-                          step="0.01"
-                          placeholder="0.00"
+                          step="any"
+                          min="0"
+                          placeholder="0"
                           value={form.price_monthly}
                           onChange={e => setForm({ ...form, price_monthly: e.target.value })}
                           className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
@@ -572,7 +595,7 @@ export default function AdminPlansPage() {
                       <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${
                         darkMode ? 'text-gray-300' : 'text-gray-700'
                       }`}>
-                        Yearly Price ($)
+                        Yearly Price (RWF)
                       </label>
                       <div className="relative">
                         <Calendar className={`absolute left-3 top-3 w-5 h-5 ${
@@ -580,8 +603,9 @@ export default function AdminPlansPage() {
                         }`} />
                         <input
                           type="number"
-                          step="0.01"
-                          placeholder="0.00"
+                          step="any"
+                          min="0"
+                          placeholder="0"
                           value={form.price_yearly}
                           onChange={e => setForm({ ...form, price_yearly: e.target.value })}
                           className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
@@ -968,7 +992,7 @@ export default function AdminPlansPage() {
                               <div className={`text-2xl font-black tracking-tight ${
                                 darkMode ? 'text-white' : 'text-gray-950'
                               }`}>
-                                ${plan.price_monthly}
+                                {formatRwf(plan.price_monthly)}
                                 <span className={`text-xs font-bold uppercase tracking-wider ml-1 ${
                                   darkMode ? 'text-gray-400' : 'text-gray-500'
                                 }`}>/month</span>
@@ -976,7 +1000,7 @@ export default function AdminPlansPage() {
                               <div className={`text-sm font-semibold ${
                                 darkMode ? 'text-gray-400' : 'text-gray-500'
                               }`}>
-                                ${plan.price_yearly}/year
+                                {formatRwf(plan.price_yearly)}/year
                               </div>
                             </div>
                             <div className={`p-2.5 ${
@@ -1105,7 +1129,7 @@ export default function AdminPlansPage() {
               <div className={`p-2.5 ${
                 darkMode ? 'bg-red-950/40' : 'bg-red-50'
               }`} style={{ borderRadius: '12px' }}>
-                <DollarSign className="w-5 h-5 text-red-600" />
+                <Banknote className="w-5 h-5 text-red-600" />
               </div>
               <div>
                 <h2 className="text-lg font-extrabold uppercase tracking-wider text-black dark:text-white">Extra Storage Pricing</h2>
@@ -1115,150 +1139,136 @@ export default function AdminPlansPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-              {/* Monthly Pricing */}
-              <div className={`p-6 border ${
-                darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-gray-50 border-gray-100'
+            {pricingError && (
+              <div role="alert" className="flex items-center gap-3 mb-6 text-sm font-semibold text-red-600">
+                <span>Could not load storage pricing.</span>
+                <button type="button" onClick={fetchStoragePricing} className="underline">Try again</button>
+              </div>
+            )}
+
+            <form onSubmit={updateStoragePricing} noValidate>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                {([
+                  { key: 'monthly', title: 'Monthly Pricing', hint: 'Users pay this amount per GB of extra storage monthly' },
+                  { key: 'yearly', title: 'Yearly Pricing', hint: 'Yearly pricing typically offers savings' },
+                ] as const).map(({ key, title, hint }) => (
+                  <div key={key} className={`p-6 border ${
+                    darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-gray-50 border-gray-100'
+                  }`} style={{ borderRadius: '12px' }}>
+                    <div className="flex items-center space-x-3 mb-4">
+                      <Calendar className={`w-5 h-5 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
+                      <h3 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-red-400' : 'text-red-700'}`}>
+                        {title}
+                      </h3>
+                    </div>
+                    {pricingDraft ? (
+                      <>
+                        <label htmlFor={`storage-price-${key}`} className={`block text-xs font-bold uppercase tracking-wider mb-3 ${
+                          darkMode ? 'text-gray-300' : 'text-gray-700'
+                        }`}>
+                          {key} price per GB (RWF)
+                        </label>
+                        <div className="relative">
+                          <Banknote className="absolute left-3 top-3 w-5 h-5 text-red-600" />
+                          <input
+                            id={`storage-price-${key}`}
+                            type="number"
+                            min="0"
+                            step={STORAGE_PRICE_STEP}
+                            value={pricingDraft[key]}
+                            onChange={e => setPricingDraft({ ...pricingDraft, [key]: e.target.value })}
+                            className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
+                              darkMode 
+                                ? 'bg-gray-900 border-gray-800 text-white' 
+                                : 'bg-white border-gray-200 text-gray-900'
+                            }`}
+                            style={{ borderRadius: '12px' }}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-2xl font-black tracking-tight">
+                        {storagePricing ? formatRwf(storagePricing[key]) : '—'}
+                        <span className={`text-xs font-bold uppercase tracking-wider ml-1 ${
+                          darkMode ? 'text-gray-400' : 'text-gray-500'
+                        }`}>/GB</span>
+                      </div>
+                    )}
+                    <p className={`text-xs font-semibold mt-2 ${
+                      darkMode ? 'text-gray-500' : 'text-gray-400'
+                    }`}>
+                      {hint}{pricingDraft && ` (steps of ${STORAGE_PRICE_STEP} RWF)`}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Pricing Preview */}
+              <div className={`p-6 border mb-8 ${
+                darkMode ? 'bg-gray-950/50 border-gray-800' : 'bg-gray-50 border-gray-100'
               }`} style={{ borderRadius: '12px' }}>
-                <div className="flex items-center space-x-3 mb-4">
-                  <Calendar className={`w-5 h-5 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
-                  <h3 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-red-400' : 'text-red-700'}`}>
-                    Monthly Pricing
-                  </h3>
-                </div>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-3 ${
-                  darkMode ? 'text-gray-300' : 'text-gray-700'
+                <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
+                  darkMode ? 'text-red-400' : 'text-red-700'
                 }`}>
-                  Price per GB ($)
-                </label>
-                <div className="relative">
-                  <DollarSign className={`absolute left-3 top-3 w-5 h-5 ${
-                    darkMode ? 'text-red-600' : 'text-red-600'
-                  }`} />
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={storagePricing.price_per_gb_monthly}
-                    onChange={e => setStoragePricing({
-                      ...storagePricing, 
-                      price_per_gb_monthly: Number(e.target.value)
-                    })}
-                    className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
-                      darkMode 
-                        ? 'bg-gray-900 border-gray-800 text-white' 
-                        : 'bg-white border-gray-200 text-gray-900'
+                  <Zap className="w-4 h-4 mr-2" />
+                  Pricing Preview
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[1, 5, 10].map(gb => {
+                    const prices = pricingDraft ?? storagePricing;
+                    return (
+                      <div key={gb} className={`p-4 border text-center ${
+                        darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
+                      }`} style={{ borderRadius: '12px' }}>
+                        <div className={`font-bold text-sm uppercase tracking-wider mb-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>{gb} GB Extra</div>
+                        <div className="text-sm">Monthly: <span className="font-bold">{prices ? formatRwf(Number(prices.monthly) * gb) : '—'}</span></div>
+                        <div className="text-sm">Yearly: <span className="font-bold">{prices ? formatRwf(Number(prices.yearly) * gb) : '—'}</span></div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Separate keys stop React reusing the Edit button as the submit button mid-click */}
+              {pricingDraft ? (
+                <div key="editing" className="flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex items-center space-x-2 px-8 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed bg-red-600 hover:bg-black text-white"
+                    style={{ borderRadius: '12px' }}
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{isSubmitting ? 'Saving...' : 'Save Storage Pricing'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPricingDraft(null)}
+                    disabled={isSubmitting}
+                    className={`flex items-center space-x-2 px-6 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 ${
+                      darkMode ? 'bg-gray-800 text-gray-300 hover:bg-gray-700' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                     style={{ borderRadius: '12px' }}
-                  />
+                  >
+                    <X className="w-4 h-4" />
+                    <span>Cancel</span>
+                  </button>
                 </div>
-                <p className={`text-xs font-semibold mt-2 ${
-                  darkMode ? 'text-gray-500' : 'text-gray-400'
-                }`}>
-                  Users pay this amount per GB of extra storage monthly
-                </p>
-              </div>
-
-              {/* Yearly Pricing */}
-              <div className={`p-6 border ${
-                darkMode ? 'bg-gray-900/40 border-gray-850' : 'bg-gray-50 border-gray-100'
-              }`} style={{ borderRadius: '12px' }}>
-                <div className="flex items-center space-x-3 mb-4">
-                  <Calendar className={`w-5 h-5 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
-                  <h3 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-red-400' : 'text-red-700'}`}>
-                    Yearly Pricing
-                  </h3>
-                </div>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-3 ${
-                  darkMode ? 'text-gray-300' : 'text-gray-700'
-                }`}>
-                  Price per GB ($)
-                </label>
-                <div className="relative">
-                  <DollarSign className={`absolute left-3 top-3 w-5 h-5 ${
-                    darkMode ? 'text-red-600' : 'text-red-600'
-                  }`} />
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={storagePricing.price_per_gb_yearly}
-                    onChange={e => setStoragePricing({
-                      ...storagePricing, 
-                      price_per_gb_yearly: Number(e.target.value)
-                    })}
-                    className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
-                      darkMode 
-                        ? 'bg-gray-900 border-gray-800 text-white' 
-                        : 'bg-white border-gray-200 text-gray-900'
-                    }`}
-                    style={{ borderRadius: '12px' }}
-                  />
-                </div>
-                <p className={`text-xs font-semibold mt-2 ${
-                  darkMode ? 'text-gray-500' : 'text-gray-400'
-                }`}>
-                  Yearly pricing typically offers savings
-                </p>
-              </div>
-            </div>
-
-            {/* Pricing Preview */}
-            <div className={`p-6 border mb-8 ${
-              darkMode ? 'bg-gray-950/50 border-gray-800' : 'bg-gray-50 border-gray-100'
-            }`} style={{ borderRadius: '12px' }}>
-              <h3 className={`text-xs font-bold uppercase tracking-wider mb-4 flex items-center ${
-                darkMode ? 'text-red-400' : 'text-red-700'
-              }`}>
-                <Zap className="w-4 h-4 mr-2" />
-                Pricing Preview
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className={`p-4 border text-center ${
-                  darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
-                }`} style={{ borderRadius: '12px' }}>
-                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-800">1 GB Extra</div>
-                  <div className="text-sm">Monthly: <span className="font-bold">${storagePricing.price_per_gb_monthly}</span></div>
-                  <div className="text-sm">Yearly: <span className="font-bold">${storagePricing.price_per_gb_yearly}</span></div>
-                </div>
-                <div className={`p-4 border text-center ${
-                  darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
-                }`} style={{ borderRadius: '12px' }}>
-                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-800">5 GB Extra</div>
-                  <div className="text-sm">Monthly: <span className="font-bold">${(storagePricing.price_per_gb_monthly * 5).toFixed(2)}</span></div>
-                  <div className="text-sm">Yearly: <span className="font-bold">${(storagePricing.price_per_gb_yearly * 5).toFixed(2)}</span></div>
-                </div>
-                <div className={`p-4 border text-center ${
-                  darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-white border-gray-200 shadow-sm'
-                }`} style={{ borderRadius: '12px' }}>
-                  <div className="font-bold text-sm uppercase tracking-wider mb-2 text-gray-800">10 GB Extra</div>
-                  <div className="text-sm">Monthly: <span className="font-bold">${(storagePricing.price_per_gb_monthly * 10).toFixed(2)}</span></div>
-                  <div className="text-sm">Yearly: <span className="font-bold">${(storagePricing.price_per_gb_yearly * 10).toFixed(2)}</span></div>
-                </div>
-              </div>
-            </div>
-
-            <button
-              id="save-pricing-btn"
-              onClick={updateStoragePricing}
-              disabled={isSubmitting}
-              className={`flex items-center space-x-2 px-8 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
-                darkMode 
-                  ? 'bg-red-600 hover:bg-black text-white' 
-                  : 'bg-red-600 hover:bg-black text-white'
-              }`}
-              style={{ borderRadius: '12px' }}
-            >
-              {isSubmitting ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                  <span>Saving...</span>
-                </>
               ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  <span>Save Storage Pricing</span>
-                </>
+                <div key="viewing">
+                  <button
+                    type="button"
+                    onClick={startEditingPricing}
+                    disabled={!storagePricing}
+                    className="flex items-center space-x-2 px-8 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed bg-red-600 hover:bg-black text-white"
+                    style={{ borderRadius: '12px' }}
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    <span>Edit Storage Pricing</span>
+                  </button>
+                </div>
               )}
-            </button>
+            </form>
           </div>
         </div>
       )}

@@ -14,7 +14,12 @@ const plan = {
 
 let putStatus = 200;
 let deleteStatus = 200;
+let pricingStatus = 200;
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+  if (url.endsWith("/storage-pricing")) {
+    if (pricingStatus !== 200) return new Response(JSON.stringify({ error: "db down" }), { status: pricingStatus });
+    return new Response(init?.body as string ?? JSON.stringify({ price_per_gb_monthly: "2.99", price_per_gb_yearly: "29.99" }));
+  }
   if (init?.method === "PUT") {
     return new Response(JSON.stringify(putStatus === 200 ? plan : { error: "db down" }), { status: putStatus });
   }
@@ -27,6 +32,7 @@ const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
 beforeEach(() => {
   putStatus = 200;
   deleteStatus = 200;
+  pricingStatus = 200;
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
   localStorage.setItem("token", "test");
@@ -94,4 +100,61 @@ test("a failed delete shows the error", async () => {
   const user = await openEditor();
   await user.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(error).toHaveBeenCalledWith("Could not delete plan: plan in use"));
+});
+
+async function openPricing() {
+  const user = userEvent.setup();
+  render(<DarkModeProvider><AdminPlansPage /></DarkModeProvider>);
+  await user.click(screen.getByRole("button", { name: "Storage Pricing" }));
+  return user;
+}
+const pricingPuts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+
+test("storage pricing shows RWF, edits, saves in the stored unit and returns to view mode", async () => {
+  const user = await openPricing();
+  // Stored 2.99 is charged to customers as 2,990 RWF
+  expect((await screen.findAllByText("RWF 2,990")).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Edit Storage Pricing" }));
+  expect(pricingPuts()).toHaveLength(0);
+  const monthly = screen.getByLabelText("monthly price per GB (RWF)");
+  expect(monthly).toHaveValue(2990);
+  await user.clear(monthly);
+  await user.type(monthly, "500");
+  await user.click(screen.getByRole("button", { name: "Save Storage Pricing" }));
+
+  expect(await screen.findByRole("button", { name: "Edit Storage Pricing" })).toBeInTheDocument();
+  expect(JSON.parse(pricingPuts()[0][1]!.body as string)).toEqual({ price_per_gb_monthly: 0.5, price_per_gb_yearly: 29.99 });
+  expect(screen.getAllByText("RWF 500").length).toBeGreaterThan(0);
+});
+
+test("storage pricing rejects amounts that cannot be stored, and cancel discards them", async () => {
+  const warning = vi.spyOn(notify, "warning");
+  const user = await openPricing();
+  await screen.findAllByText("RWF 2,990");
+  await user.click(screen.getByRole("button", { name: "Edit Storage Pricing" }));
+  const monthly = screen.getByLabelText("monthly price per GB (RWF)");
+  await user.clear(monthly);
+  await user.type(monthly, "505");
+  await user.click(screen.getByRole("button", { name: "Save Storage Pricing" }));
+  expect(warning).toHaveBeenCalled();
+  expect(pricingPuts()).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getAllByText("RWF 2,990").length).toBeGreaterThan(0);
+});
+
+test("storage pricing cannot be edited when it failed to load", async () => {
+  pricingStatus = 500;
+  await openPricing();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load storage pricing");
+  expect(screen.getByRole("button", { name: "Edit Storage Pricing" })).toBeDisabled();
+});
+
+test("plan prices are shown in RWF", async () => {
+  await openEditor();
+  expect(screen.getByLabelText("Feature 1")).toBeInTheDocument();
+  expect(screen.getByText("Monthly Price (RWF)")).toBeInTheDocument();
+  expect(screen.getByText(/RWF 100\/year|RWF 100/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("$");
 });
