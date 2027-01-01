@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import LoadingSpinner from '@/components/LoadingSpinner';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
   ClipboardList,
@@ -544,8 +545,18 @@ export default function UpgradePlans() {
                   </div>
                 )}
 
-                <div className={`p-5 border shadow-sm ${!primaryPlanActive ? 'opacity-60' : ''} ${cardBase}`}>
-                  <div className="space-y-6">
+                <div className={`p-5 border shadow-sm ${cardBase}`}>
+                  {!primaryPlanActive && (
+                    <div role="status" className={`mb-5 flex items-start gap-2.5 p-3 border rounded-lg text-sm ${darkMode ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-amber-300 bg-amber-50 text-amber-800'}`}>
+                      <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden />
+                      <div>
+                        <p className="font-bold">Active plan required to purchase extra storage</p>
+                        <p className="text-xs mt-0.5">Subscribe to a plan first, then you can add more storage here.</p>
+                      </div>
+                    </div>
+                  )}
+                  {/* Only the disabled controls are faded, so the banner stays easy to read. */}
+                  <div className={`space-y-6 ${!primaryPlanActive ? 'opacity-60' : ''}`}>
                     {/* Action Tabs: Purchase vs Reduce */}
                     {primaryPlanActive && (
                       <div className="flex border-b border-gray-200 dark:border-gray-700 mb-2">
