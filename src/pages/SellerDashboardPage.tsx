@@ -421,6 +421,11 @@ export default function SellerDashboardPage() {
   }, [categoryGroups, categories, productUploads, globalCategories]);
   const shownCategories = useMemo(() => [...categories, ...earlierCategories], [categories, earlierCategories]);
 
+  // Editing offers only the sub-categories of the category the product was uploaded under.
+  // A product outside the seller's categories has none, so it can move to any of theirs.
+  const editCategoryGroup = categoryGroups?.find((g) =>
+    g.subcategories.some((c) => c.id === String(editingProduct?.category_id)));
+
   // Load current subscription/plan restrictions for this seller
   useEffect(() => {
     const fetchSubscription = async () => {
@@ -840,19 +845,14 @@ export default function SellerDashboardPage() {
                             </div>
                             <div>
                               <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? "text-white/80" : "text-black/70"}`}>Category</label>
-                              <select
-                                value={productForms[cid]?.category_id || (sellerProfile?.shopping_type_id && sellerProfile.shopping_type_key !== 'other' ? "uncategorized" : cid)}
-                                onChange={(e) => handleInput(cid, "category_id", e.target.value)}
-                                className={`w-full p-2.5 border text-sm ${darkMode ? "bg-gray-900 border-gray-700 text-white rounded-lg" : "bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] rounded-lg"} focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
-                               
-                              >
-                                {!categoryGroups && <option value="uncategorized">Uncategorised</option>}
-                                {allCategories.map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.name}
-                                  </option>
-                                ))}
-                              </select>
+                              {/* Fixed: the product is filed under the sub-category this form was opened from. */}
+                              <input
+                                type="text"
+                                readOnly
+                                aria-label="Category"
+                                value={[categoryGroups?.find((g) => g.subcategories.some((c) => c.id === cid))?.name, cat.name].filter(Boolean).join(' › ')}
+                                className={`w-full p-2.5 border text-sm rounded-lg cursor-not-allowed focus:outline-none ${darkMode ? "bg-gray-800 border-gray-700 text-gray-400" : "bg-[#EDEDED] border-[#E5E5E5] text-[#666666]"}`}
+                              />
                             </div>
                             <div className="flex flex-col gap-3">
                               <div>
@@ -1194,6 +1194,7 @@ export default function SellerDashboardPage() {
                 <div>
                   <label className="block text-xs uppercase font-bold tracking-wider mb-1">Category</label>
                   <select
+                    aria-label="Category"
                     value={editForm.category_id || "uncategorized"}
                     onChange={(e) => setEditForm({ ...editForm, category_id: e.target.value })}
                     className={`w-full p-3 border text-sm focus:ring-1 focus:ring-red-600 focus:outline-none ${darkMode ? "bg-gray-900 border-gray-700 text-white rounded-lg" : "bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] rounded-lg"}`}
@@ -1208,11 +1209,15 @@ export default function SellerDashboardPage() {
                         {globalCategories.find((c) => String(c.id) === String(editForm.category_id))?.name || 'Current category'}
                       </option>
                     )}
-                    {allCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
+                    {editCategoryGroup || !categoryGroups
+                      ? (editCategoryGroup?.subcategories ?? allCategories).map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))
+                      : categoryGroups.map((g) => (
+                          <optgroup key={g.key} label={g.name}>
+                            {g.subcategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </optgroup>
+                        ))}
                   </select>
                 </div>
 

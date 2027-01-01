@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { DarkModeProvider } from '@/context/DarkMode';
 import SellerDashboardPage from './SellerDashboardPage';
 
-const SHOES = { key: 'shoes', name: 'Shoes', subcategories: [{ id: '21', name: 'Sandals' }] };
+const SHOES = { key: 'shoes', name: 'Shoes', subcategories: [{ id: '21', name: 'Sandals' }, { id: '22', name: 'Boots' }] };
 const FOOD = { key: 'food', name: 'Food', subcategories: [{ id: '31', name: 'Seeds' }] };
 const ALL = [SHOES, FOOD];
 let chosen: string[];
@@ -88,4 +88,35 @@ test('a failed load never asks the seller to choose again', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: /^Women/ })).toBeTruthy());
   expect(screen.queryByText('What would you like to sell?')).toBeNull();
   expect(screen.queryByRole('button', { name: /Edit categories/ })).toBeNull();
+});
+
+test('the category is read-only when uploading', async () => {
+  const user = userEvent.setup();
+  chosen = ['shoes', 'food'];
+  open();
+  await user.click(await screen.findByRole('button', { name: /^Sandals/ }));
+  await user.click(screen.getByRole('button', { name: /Add Product/ }));
+  const field = screen.getByLabelText('Category') as HTMLInputElement;
+  expect(field.readOnly).toBe(true);
+  expect(field.value).toBe('Shoes › Sandals');
+});
+
+test('editing offers only the sub-categories of the category the product is in', async () => {
+  const user = userEvent.setup();
+  chosen = ['shoes', 'food'];
+  const product = { description: 'x', price: '40000', image_url: 'a.jpg' };
+  products = [{ ...product, id: 1, title: 'Red sandals', category_id: 21 }, { ...product, id: 2, title: 'Old dress', category_id: 2 }];
+  open();
+  const options = async (title: string) => {
+    const heading = await screen.findByText(title);
+    let card = heading.parentElement!;
+    while (!within(card).queryByRole('button', { name: /edit/i })) card = card.parentElement!;
+    await user.click(within(card).getByRole('button', { name: /edit/i }));
+    const names = within(screen.getByLabelText('Category')).getAllByRole('option').map((o) => o.textContent);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    return names;
+  };
+  expect(await options('Red sandals')).toEqual(['Sandals', 'Boots']);
+  // A product in an old category can move to any sub-category the seller has.
+  expect(await options('Old dress')).toEqual(['Women', 'Sandals', 'Boots', 'Seeds']);
 });
