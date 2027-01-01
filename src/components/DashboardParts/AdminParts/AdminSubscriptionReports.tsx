@@ -11,7 +11,7 @@ import {
   XCircle,
   AlertCircle,
   TrendingUp,
-  DollarSign
+  Banknote
 } from 'lucide-react';
 import { API_BASE as DEFAULT_API_BASE } from '@/api/apiClient';
 
@@ -221,7 +221,7 @@ export default function AdminSubscriptionReports({
               <h3 className="text-2xl font-black mt-1 text-blue-500">RWF {totalRevenue.toLocaleString()}</h3>
             </div>
             <div className={`p-3 border ${darkMode ? 'bg-blue-950/20 border-blue-800/30 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`} style={{ borderRadius: '12px' }}>
-              <DollarSign className="w-5 h-5" />
+              <Banknote className="w-5 h-5" />
             </div>
           </div>
         </div>
