@@ -580,7 +580,7 @@ export default function ServiceUploadCard({
             <div className="space-y-4">
               <div>
                 <label className={`block text-xs font-semibold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                  Base Price ($)
+                  Base Price (RWF)
                 </label>
                 <input
                   type="number"
@@ -591,7 +591,7 @@ export default function ServiceUploadCard({
                     ? 'bg-zinc-950 border-zinc-800 text-white placeholder-gray-500'
                     : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
                     } focus:ring-1 focus:ring-brand-red focus:border-brand-red focus:outline-none transition-all`}
-                  placeholder="99.99"
+                  placeholder="e.g., 25000"
                 />
               </div>
 

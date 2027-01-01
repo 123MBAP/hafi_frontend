@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FiEdit2, FiSave, FiSearch, FiTrash2, FiUpload, FiVideo, FiX } from "react-icons/fi";
 
 import AccountSummaryCard from '../components/DashboardParts/AccountSummaryCard';
+import SellerCategoryPicker from '../components/DashboardParts/SellerCategoryPicker';
 import SubscriptionBanner from '../components/DashboardParts/PlansScrollingBanner';
 import RestrictionCard from '../components/PlansParts/RestrictionCards';
 import { cachedFetch } from '../utils/cachedFetch';
@@ -103,8 +104,14 @@ export default function SellerDashboardPage() {
   // const [darkMode, setDarkMode] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [allCategories, setAllCategories] = useState<Category[]>([]);
-  // Sub-categories of the categories chosen at sign-up; null for sellers with none on record.
+  // The seller's chosen categories with their sub-categories. Empty until they choose; null when
+  // their choice could not be loaded or has no sub-categories (every category is then offered).
   const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[] | null>(null);
+  // What the picker starts from; null when the choice could not be loaded.
+  const [chosenGroups, setChosenGroups] = useState<CategoryGroup[] | null>(null);
+  const [editingCategories, setEditingCategories] = useState(false);
+  const [categoriesVersion, setCategoriesVersion] = useState(0); // raised to reload after a change
+  const mustChoose = chosenGroups !== null && chosenGroups.length === 0;
   // Every product upload category, to name products filed outside the seller's own list.
   const [globalCategories, setGlobalCategories] = useState<Category[]>([]);
   const [selectedCategoryIds, setSelected] = useState<string[]>([]);
@@ -314,7 +321,7 @@ export default function SellerDashboardPage() {
             const ownRes = await fetchWithAutoLogout(`${API_BASE}/api/seller/upload-categories`);
             if (ownRes.ok) {
               const ownData = await ownRes.json();
-              if (ownData.chosen && Array.isArray(ownData.groups)) {
+              if (Array.isArray(ownData.groups)) {
                 ownGroups = ownData.groups.map((g: { key: string; name: string; subcategories: { id: string; name: string }[] }) => ({
                   key: g.key,
                   name: g.name,
@@ -326,7 +333,9 @@ export default function SellerDashboardPage() {
             console.error("Error fetching the seller's categories:", e);
           }
           if (!active) return;
-          if (ownGroups && ownGroups.some((g) => g.subcategories.length > 0)) {
+          setChosenGroups(ownGroups);
+          // Nothing chosen yet: the picker is shown, with only earlier uploads below it.
+          if (ownGroups && (ownGroups.length === 0 || ownGroups.some((g) => g.subcategories.length > 0))) {
             const own = ownGroups.flatMap((g) => g.subcategories);
             setCategoryGroups(ownGroups);
             setCategories(own);
@@ -334,7 +343,8 @@ export default function SellerDashboardPage() {
             setProductUploads(Object.fromEntries(own.map((c) => [c.id, [] as Product[]])));
             return;
           }
-          // No categories on record (older sellers): every product upload category, as before.
+          // The choice could not be loaded, or has no sub-categories: every product category.
+          setCategoryGroups(null);
           const catRes = await fetch(`${API_BASE}/api/upload/categories?type=product`);
           if (!catRes.ok) throw new Error("Failed to load categories");
           const catData = await catRes.json();
@@ -357,7 +367,7 @@ export default function SellerDashboardPage() {
 
     initData();
     return () => { active = false; };
-  }, [fetchWithAutoLogout]);
+  }, [fetchWithAutoLogout, categoriesVersion]);
 
   const loadProducts = async () => {
     if (!token) return;
@@ -392,10 +402,10 @@ export default function SellerDashboardPage() {
   };
 
   useEffect(() => {
-    if (categories.length > 0) {
+    if (categories.length > 0 || categoryGroups) {
       loadProducts();
     }
-  }, [categories, token, sellerProfile]);
+  }, [categories, categoryGroups, token, sellerProfile]);
 
   // Products already filed under a category outside the seller's own list stay reachable.
   const earlierCategories = useMemo<Category[]>(() => {
@@ -637,7 +647,19 @@ export default function SellerDashboardPage() {
         {/* Category Selector */}
         {(!sellerProfile?.shopping_type_id || sellerProfile.shopping_type_key === 'other') && (
           <section className="mb-12">
-            <h2 className="text-2xl font-bold tracking-tighter uppercase mb-4 flex items-center gap-2">
+            {(mustChoose || editingCategories) && chosenGroups && (
+              <SellerCategoryPicker
+                current={chosenGroups.map((g) => ({ key: g.key, name: g.name, subcategories: g.subcategories.map((c) => c.name) }))}
+                onSaved={() => {
+                  setEditingCategories(false);
+                  setCategoriesVersion((v) => v + 1);
+                  notify('Your product categories are saved.');
+                }}
+                onCancel={mustChoose ? undefined : () => setEditingCategories(false)}
+              />
+            )}
+            {!mustChoose && (<>
+            <h2 className="text-2xl font-bold tracking-tighter uppercase mb-4 flex flex-wrap items-center gap-2">
               <span 
                 className="bg-red-600/10 text-red-700 dark:text-red-400 border border-red-600/20 px-3 py-1 text-sm font-bold"
                
@@ -645,12 +667,22 @@ export default function SellerDashboardPage() {
                 {categories.length}
               </span>
               {categoryGroups ? 'Your Product Categories' : 'Product Categories'}
+              {chosenGroups && !editingCategories && (
+                <button
+                  type="button"
+                  onClick={() => setEditingCategories(true)}
+                  className="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E5252A] hover:bg-red-700 text-white text-xs font-bold tracking-wider"
+                >
+                  <FiEdit2 size={14} /> Edit categories
+                </button>
+              )}
             </h2>
             <p className='text-black/70 dark:text-white/70 mb-6'>
               {categoryGroups
                 ? 'Select a product category to start listing your items.'
                 : 'Select from the product category list to start uploading your products'}
             </p>
+            </>)}
             {(categoryGroups ? [
               ...categoryGroups.map((g) => ({ title: g.name, items: g.subcategories })),
               ...(earlierCategories.length ? [{ title: 'Earlier uploads', items: earlierCategories }] : []),
@@ -718,7 +750,7 @@ export default function SellerDashboardPage() {
                         </span>
                       </h3>
                       <div className="flex gap-2">
-                        <button
+                        {(!categoryGroups || categories.some((c) => c.id === cid)) && <button
                           onClick={() => setShowForm(prev => ({ ...prev, [cid]: !prev[cid] }))}
                           className={`flex items-center gap-1 px-4 py-2 font-semibold text-xs uppercase tracking-wider transition-all border
                             ${showForm[cid]
@@ -735,7 +767,7 @@ export default function SellerDashboardPage() {
                               <FiUpload size={14} /> Add Product
                             </>
                           )}
-                        </button>
+                        </button>}
                         {(!sellerProfile?.shopping_type_id || sellerProfile.shopping_type_key === 'other') && (
                           <button
                             onClick={() => toggleCategory(cid)}
@@ -752,7 +784,7 @@ export default function SellerDashboardPage() {
                     </div>
 
                     {/* Product Form */}
-                    {showForm[cid] && (
+                    {showForm[cid] && (!categoryGroups || categories.some((c) => c.id === cid)) && (
                       <form
                         onSubmit={(e) => handleSubmit(e, cid)}
                         className={`p-6 ${darkMode ? "bg-black/40" : "bg-white/50"}`}
