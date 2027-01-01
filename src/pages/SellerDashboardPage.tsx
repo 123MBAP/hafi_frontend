@@ -662,24 +662,23 @@ export default function SellerDashboardPage() {
                 {group.items.length === 0 ? (
                   <p className="text-xs text-[#666666] dark:text-white/50">No sub-categories yet.</p>
                 ) : (
-                  <div className="flex flex-wrap gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     {group.items.map(cat => (
                         <button
                           key={cat.id}
                           onClick={() => toggleCategory(cat.id)}
-                          className={`px-4 py-2 font-semibold text-xs uppercase tracking-wider transition-all duration-300 flex items-center gap-2 border
+                          className={`w-full min-w-0 px-3 py-2.5 font-semibold text-xs text-left uppercase tracking-wider transition-all duration-300 flex items-center justify-between gap-2 border rounded-xl
                             ${selectedCategoryIds.includes(cat.id)
-                              ? "bg-[#E5252A] border-[#E5252A] text-white rounded-xl shadow-xs"
+                              ? "bg-[#E5252A] border-[#E5252A] text-white shadow-xs"
                               : darkMode
                                 ? "bg-black border-white/30 hover:bg-black text-white/80"
-                                : "bg-white dark:bg-gray-900 border-[#E5E5E5] dark:border-gray-800 text-[#151515] dark:text-gray-200 rounded-xl hover:border-[#E5252A]/50"}
-                            ${productUploads[cat.id]?.length ? "pr-3" : "pr-4"}`}
+                                : "bg-white dark:bg-gray-900 border-[#E5E5E5] dark:border-gray-800 text-[#151515] dark:text-gray-200 hover:border-[#E5252A]/50"}`}
                  
                         >
-                          {cat.name}
+                          <span className="min-w-0 break-words">{cat.name}</span>
                           {productUploads[cat.id]?.length > 0 && (
                             <span 
-                              className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5"
+                              className="shrink-0 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5"
                      
                             >
                               {productUploads[cat.id]?.length}
