@@ -1,277 +1,219 @@
-import { useState } from 'react';
+// Books a provider's real service: the customer asks for a date and time, the provider answers
+// with the final price, and the customer accepts and pays from their statements page.
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { CheckCircle2 } from 'lucide-react';
+import { API_BASE } from '@/api/apiClient';
+import LoadingSpinner from '@/components/LoadingSpinner';
+import { useAuth } from '@/context/AuthContext';
 import { useDarkMode } from '@/context/DarkMode';
-
-interface ServiceOption {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-}
+import { usePhases } from '@/context/PhaseContext';
+import { cachedFetch } from '@/utils/cachedFetch';
+import { formatRwf } from '@/utils/formatRwf';
+import { formatRwandaPhone, parseRwandaPhone } from '@/utils/rwandaPhone';
 
 interface Service {
-  id: string;
-  title: string;
-  basePrice: number;
-  duration: string;
-  description: string;
-  options: ServiceOption[];
+  id: string | number;
+  title?: string;
+  desc?: string;
+  price?: string | number | null;
+  url?: string | null;
+  visible?: boolean;
 }
 
-const staticService: Service = {
-  id: '1',
-  title: 'Home Cleaning',
-  basePrice: 50,
-  duration: '2 hours',
-  description: 'Standard home cleaning service including living room, kitchen, and bathroom',
-  options: [
-    {
-      id: 'opt1',
-      name: 'Extra Bathroom',
-      description: 'Add one additional bathroom to cleaning',
-      price: 15
-    },
-    {
-      id: 'opt2',
-      name: 'Window Cleaning',
-      description: 'Interior window cleaning included',
-      price: 20
-    },
-    {
-      id: 'opt3',
-      name: 'Oven Cleaning',
-      description: 'Deep cleaning of oven interior',
-      price: 25
-    }
-  ]
+const mediaUrl = (url: string) => (/^https?:/i.test(url) ? url : `${API_BASE}/${url.replace(/^\/+/, '')}`);
+/** Today as yyyy-mm-dd in the visitor's own time zone. */
+const today = () => {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 };
 
 export default function ServiceBookingPage() {
-  const {darkMode} = useDarkMode();
-  const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
-  const [specialRequests, setSpecialRequests] = useState('');
-  const [bookingDate, setBookingDate] = useState('');
-  const [bookingTime, setBookingTime] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [bookingSuccess, setBookingSuccess] = useState(false);
+  const { providerId, serviceId } = useParams<{ providerId: string; serviceId: string }>();
+  const { darkMode } = useDarkMode();
+  const { isLoggedIn, user, fetchWithAutoLogout } = useAuth();
+  const { isPhaseEnabled, loading: phasesLoading } = usePhases();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const toggleOption = (optionId: string) => {
-    setSelectedOptions(prev => 
-      prev.includes(optionId) 
-        ? prev.filter(id => id !== optionId) 
-        : [...prev, optionId]
-    );
-  };
+  const [service, setService] = useState<Service | null>(null);
+  const [providerName, setProviderName] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [phone, setPhone] = useState('');
+  const [place, setPlace] = useState('');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
 
-  const calculateTotal = () => {
-    const optionsTotal = staticService.options
-      .filter(opt => selectedOptions.includes(opt.id))
-      .reduce((sum, opt) => sum + opt.price, 0);
-    
-    return staticService.basePrice + optionsTotal;
-  };
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      setLoadError('');
+      setService(null);
+      try {
+        const uploads = await cachedFetch<{ service?: Service[] }>(`${API_BASE}/api/providers/${providerId}/uploads/images`);
+        const found = uploads.service?.find((s) => String(s.id) === serviceId && s.visible !== false);
+        if (!active) return;
+        if (!found) setLoadError('This service is no longer available.');
+        else setService(found);
+      } catch {
+        if (active) setLoadError('The service could not be loaded. Please try again.');
+      } finally {
+        if (active) setLoading(false);
+      }
+      // The name is only a label: the page works without it.
+      cachedFetch<{ name?: string }>(`${API_BASE}/api/providers/${providerId}`)
+        .then((p) => { if (active) setProviderName(p.name || ''); })
+        .catch(() => {});
+    })();
+    return () => { active = false; };
+  }, [providerId, serviceId]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const detailPath = `/product-or-service-detail/${providerId}/${serviceId}`;
+  const title = service?.title?.trim() || 'Service';
+  const price = Number(service?.price) > 0 ? formatRwf(service!.price!) : null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setBookingSuccess(true);
-    }, 1500);
+    setError('');
+    const validPhone = parseRwandaPhone(phone);
+    if (!validPhone) return setError('Enter a valid Rwandan phone number, for example 078 123 4567.');
+    if (new Date(`${date}T${time}`).getTime() <= Date.now()) return setError('Choose a date and time in the future.');
+    setSubmitting(true);
+    try {
+      const res = await fetchWithAutoLogout(`${API_BASE}/api/custom-service-request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // Providers and customers see these lines as the details of the request.
+        body: JSON.stringify({
+          serviceId,
+          customizations: [
+            `Service: ${title}`,
+            `Date: ${date} at ${time}`,
+            ...(user?.name ? [`Customer: ${user.name}`] : []),
+            `Phone: 0${validPhone}`,
+            ...(place.trim() ? [`Place: ${place.trim()}`] : []),
+            ...(notes.trim() ? [`Notes: ${notes.trim()}`] : []),
+          ],
+        }),
+      });
+      if (!res.ok) {
+        setError('Your booking request could not be sent. Please try again.');
+        return;
+      }
+      setSent(true);
+      window.scrollTo?.(0, 0);
+    } catch {
+      setError('Your booking request could not be sent. Check your connection and try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const darkModeBg = darkMode ? 'bg-gray-900' : 'bg-white';
-  const darkModeText = darkMode ? 'text-gray-100' : 'text-gray-800';
-  const darkModeCardBg = darkMode ? 'bg-gray-800' : 'bg-white';
-  const darkModeBorder = darkMode ? 'border-gray-700' : 'border-gray-200';
-  const darkModeInputBg = darkMode ? 'bg-gray-700 text-white' : 'bg-white';
+  const muted = darkMode ? 'text-gray-400' : 'text-[#666666]';
+  const card = `rounded-2xl border p-5 sm:p-6 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-[#E5E5E5]'}`;
+  const input = `w-full p-3 rounded-xl border text-sm focus:outline-none focus:ring-1 focus:ring-[#E5252A] ${
+    darkMode ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] placeholder-gray-400'}`;
+  const label = 'block text-sm font-bold mb-1';
+  const primary = 'inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[#E5252A] hover:bg-[#c91d22] text-white text-sm font-bold disabled:opacity-60';
 
-  if (bookingSuccess) {
-    return (
-      <div className={`min-h-screen flex items-center justify-center ${darkModeBg} ${darkModeText}`}>
-        <div className={`max-w-md p-8 rounded-lg shadow-lg ${darkModeCardBg} ${darkModeBorder} text-center`}>
-          <svg className="mx-auto h-12 w-12 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-          <h2 className="mt-4 text-2xl font-bold">Booking Confirmed!</h2>
-          <p className="mt-2">Your service has been booked successfully.</p>
-          <p className="mt-2">Total: ${calculateTotal()}</p>
-          <button 
-            onClick={() => setBookingSuccess(false)}
-            className={`mt-6 px-4 py-2 rounded-md ${darkMode ? 'bg-teal-600 hover:bg-teal-500' : 'bg-hafi-green hover:bg-green-600'} text-white`}
-          >
-            Book Another Service
-          </button>
-        </div>
+  const page = (content: React.ReactNode) => (
+    <div className={`min-h-screen py-8 px-4 ${darkMode ? 'bg-gray-950 text-white' : 'bg-[#F5F5F5] text-[#151515]'}`}>
+      <div className="max-w-2xl mx-auto space-y-5">{content}</div>
+    </div>
+  );
+  const message = (heading: string, text: string, action: React.ReactNode) => page(
+    <div className={`${card} text-center`}>
+      <h1 className="text-xl font-bold">{heading}</h1>
+      <p className={`mt-2 mb-5 text-sm ${muted}`}>{text}</p>
+      {action}
+    </div>
+  );
+
+  if (loading || phasesLoading) return page(<LoadingSpinner size="lg" message="Loading service..." variant="dots" />);
+  if (!service) {
+    return message('Service not available', loadError, <Link to="/services" className={primary}>See all services</Link>);
+  }
+  // Admins switch online booking on in App Phases (Phase 2).
+  if (!isPhaseEnabled('phase_2')) {
+    return message('Online booking is not open yet', 'You can contact the provider from the service page.',
+      <Link to={detailPath} className={primary}>Back to the service</Link>);
+  }
+  if (sent) {
+    return page(
+      <div className={`${card} text-center`} role="status">
+        <CheckCircle2 className="w-12 h-12 mx-auto text-green-600" aria-hidden />
+        <h1 className="mt-3 text-xl font-bold">Booking request sent</h1>
+        <p className={`mt-2 mb-5 text-sm ${muted}`}>
+          {providerName || 'The provider'} will reply with the final price for {title} on {date} at {time}. Nothing has been
+          charged. You can accept the price and pay from your statements.
+        </p>
+        <Link to="/statements" className={primary}>View my requests</Link>
       </div>
     );
   }
 
-  return (
-    <div className={`min-h-screen py-12 px-4 sm:px-6 lg:px-8 ${darkModeBg} ${darkModeText}`}>
-      <div className="max-w-3xl mx-auto">
-        <div className={`rounded-lg shadow-md p-6 mb-8 ${darkModeCardBg} ${darkModeBorder}`}>
-          <h1 className="text-3xl font-bold mb-2">{staticService.title}</h1>
-          <p className="text-lg mb-4">{staticService.description}</p>
-          
-          <div className={`p-4 rounded-lg mb-6 ${darkMode ? 'bg-teal-900/20' : 'bg-blue-50'}`}>
-            <div className="flex items-center mb-2">
-              <svg className="h-5 w-5 mr-2 text-hafi-teal" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>Duration: {staticService.duration}</span>
-            </div>
-            <div className="flex items-center">
-              <svg className="h-5 w-5 mr-2 text-hafi-teal" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>Base Price: ${staticService.basePrice}</span>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit}>
-            <div className="mb-8">
-              <h2 className="text-xl font-semibold mb-4">Customize Your Service</h2>
-              <div className="space-y-4">
-                {staticService.options.map(option => (
-                  <div 
-                    key={option.id} 
-                    onClick={() => toggleOption(option.id)}
-                    className={`p-4 rounded-lg cursor-pointer border ${darkModeBorder} transition-all ${
-                      selectedOptions.includes(option.id) 
-                        ? `${darkMode ? 'border-teal-400 bg-teal-900/20' : 'border-hafi-teal bg-blue-50'}`
-                        : 'hover:border-gray-400'
-                    }`}
-                  >
-                    <div className="flex items-start">
-                      <input
-                        type="checkbox"
-                        checked={selectedOptions.includes(option.id)}
-                        onChange={() => toggleOption(option.id)}
-                        className="mt-1 mr-3"
-                      />
-                      <div className="flex-1">
-                        <div className="flex justify-between">
-                          <h3 className="font-medium">{option.name}</h3>
-                          <span>+${option.price}</span>
-                        </div>
-                        <p className={`text-sm mt-1 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                          {option.description}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-8">
-              <h2 className="text-xl font-semibold mb-4">Schedule Your Service</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Date</label>
-                  <input
-                    type="date"
-                    value={bookingDate}
-                    onChange={(e) => setBookingDate(e.target.value)}
-                    className={`w-full p-2 border rounded-md ${darkModeInputBg} ${darkModeBorder}`}
-                    required
-                    min={new Date().toISOString().split('T')[0]}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Time</label>
-                  <input
-                    type="time"
-                    value={bookingTime}
-                    onChange={(e) => setBookingTime(e.target.value)}
-                    className={`w-full p-2 border rounded-md ${darkModeInputBg} ${darkModeBorder}`}
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="mb-8">
-              <h2 className="text-xl font-semibold mb-4">Special Requests</h2>
-              <textarea
-                value={specialRequests}
-                onChange={(e) => setSpecialRequests(e.target.value)}
-                className={`w-full p-3 border rounded-md ${darkModeInputBg} ${darkModeBorder}`}
-                rows={4}
-                placeholder="Any specific instructions or additional requests..."
-              />
-            </div>
-
-            <div className={`p-6 rounded-lg mb-8 ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-              <div className="flex justify-between items-center mb-2">
-                <span>Base Price:</span>
-                <span>${staticService.basePrice}</span>
-              </div>
-              
-              {selectedOptions.length > 0 && (
-                <div className="mb-2">
-                  {staticService.options
-                    .filter(opt => selectedOptions.includes(opt.id))
-                    .map(opt => (
-                      <div key={opt.id} className="flex justify-between text-sm">
-                        <span>+ {opt.name}:</span>
-                        <span>+${opt.price}</span>
-                      </div>
-                    ))}
-                </div>
-              )}
-
-              <div className="border-t pt-3 mt-3">
-                <div className="flex justify-between font-bold text-lg">
-                  <span>Total:</span>
-                  <span>${calculateTotal()}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center mb-6">
-              <input
-                id="terms-checkbox"
-                type="checkbox"
-                className="mr-2"
-                required
-              />
-              <label htmlFor="terms-checkbox" className="text-sm">
-                I agree to the <a href="#" className="text-hafi-teal hover:underline">Terms of Service</a> and <a href="#" className="text-hafi-teal hover:underline">Refund Policy</a>
-              </label>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <svg className="h-6 w-6 mr-2 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-sm">100% Money Back Guarantee</span>
-              </div>
-              
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className={`px-6 py-3 rounded-md font-bold ${darkMode ? 'bg-teal-600 hover:bg-teal-500' : 'bg-hafi-green hover:bg-green-600'} text-white disabled:opacity-70`}
-              >
-                {isSubmitting ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Processing...
-                  </>
-                ) : (
-                  'Confirm & Book Now'
-                )}
-              </button>
-            </div>
-          </form>
+  return page(
+    <>
+      <div className={`${card} flex flex-col sm:flex-row gap-4`}>
+        {service.url && <img src={mediaUrl(service.url)} alt={title} className="w-full sm:w-40 h-40 object-cover rounded-xl" />}
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold break-words">{title}</h1>
+          {providerName && <p className={`text-sm mt-1 ${muted}`}>By {providerName}</p>}
+          {service.desc && <p className="text-sm mt-2 whitespace-pre-line break-words">{service.desc}</p>}
+          <p className="mt-3 text-lg font-bold text-[#E5252A]">{price || 'Price on request'}</p>
         </div>
       </div>
-    </div>
+
+      {!isLoggedIn ? (
+        <div className={card}>
+          <p className="text-sm mb-4">Sign in to book this service.</p>
+          <button
+            type="button"
+            className={primary}
+            onClick={() => navigate('/login', { state: { from: location.pathname, message: 'Please log in to book this service' } })}
+          >
+            Sign in
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className={`${card} space-y-4`}>
+          <h2 className="text-lg font-bold">When do you need it?</h2>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="booking-date" className={label}>Date</label>
+              <input id="booking-date" type="date" required min={today()} value={date} onChange={(e) => setDate(e.target.value)} className={input} />
+            </div>
+            <div>
+              <label htmlFor="booking-time" className={label}>Time</label>
+              <input id="booking-time" type="time" required value={time} onChange={(e) => setTime(e.target.value)} className={input} />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="booking-phone" className={label}>Your phone number</label>
+            <input id="booking-phone" type="tel" required placeholder="078 123 4567" value={phone} onChange={(e) => setPhone(formatRwandaPhone(e.target.value))} className={input} />
+            <p className={`text-xs mt-1 ${muted}`}>The provider will see your name and number so they can reach you.</p>
+          </div>
+          <div>
+            <label htmlFor="booking-place" className={label}>Place <span className={`font-normal ${muted}`}>(optional)</span></label>
+            <input id="booking-place" type="text" maxLength={200} placeholder="District, sector or street" value={place} onChange={(e) => setPlace(e.target.value)} className={input} />
+          </div>
+          <div>
+            <label htmlFor="booking-notes" className={label}>Notes <span className={`font-normal ${muted}`}>(optional)</span></label>
+            <textarea id="booking-notes" rows={4} maxLength={1000} placeholder="Anything the provider should know" value={notes} onChange={(e) => setNotes(e.target.value)} className={input} />
+          </div>
+          <p className={`text-sm ${muted}`}>You don't pay now. The provider confirms the final price first, then you choose whether to accept it.</p>
+          {error && <p role="alert" className="text-sm font-semibold text-[#E5252A]">{error}</p>}
+          <button type="submit" disabled={submitting} className={`${primary} w-full`}>
+            {submitting ? 'Sending…' : 'Send booking request'}
+          </button>
+        </form>
+      )}
+    </>
   );
 }
