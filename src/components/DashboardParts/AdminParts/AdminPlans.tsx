@@ -52,6 +52,19 @@ interface StoragePricing {
   price_per_gb_yearly: number;
 }
 
+// Features may arrive as an array, a JSON string, or legacy comma separated text
+function toFeatureList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map(String);
+  if (typeof raw !== "string" || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.map(String);
+  } catch {
+    // Not JSON: treat as comma separated text
+  }
+  return raw.split(",").map(f => f.trim()).filter(Boolean);
+}
+
 export default function AdminPlansPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [storagePricing, setStoragePricing] = useState<StoragePricing>({
@@ -72,7 +85,7 @@ export default function AdminPlansPage() {
     can_use_analytics: false,
     is_active: true,
     sort_order: "",
-    features: ""
+    features: [""] as string[]
   });
   
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -184,7 +197,7 @@ export default function AdminPlansPage() {
         can_use_analytics: form.can_use_analytics,
         is_active: form.is_active,
         sort_order: Number(form.sort_order) || 0,
-        features: form.features.split(",").map(f => f.trim()),
+        features: form.features.map(f => f.trim()).filter(Boolean),
         fee: Number(form.price_monthly) || 0,
       };
 
@@ -198,20 +211,16 @@ export default function AdminPlansPage() {
         credentials: "include",
       });
 
-      if (!res.ok) throw new Error("Request failed");
-      await res.json();
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Request failed (${res.status})`);
+      }
 
+      notify.success(editingId ? "Plan updated" : "Plan created");
       resetForm();
       fetchPlans();
-      
-      // Show success animation
-      const button = e.currentTarget.querySelector('button[type="submit"]');
-      if (button) {
-        button.classList.add('animate-success');
-        setTimeout(() => button.classList.remove('animate-success'), 2000);
-      }
-    } catch {
-      // Handled silently
+    } catch (err) {
+      notify.error(`Could not save plan: ${err instanceof Error ? err.message : "please try again"}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -232,22 +241,48 @@ export default function AdminPlansPage() {
       can_use_analytics: false,
       is_active: true,
       sort_order: "",
-      features: ""
+      features: [""]
     });
     setEditingId(null);
+  }
+
+  // Feature rows: one input per feature
+  function updateFeature(index: number, value: string) {
+    setForm(prev => ({
+      ...prev,
+      features: prev.features.map((f, i) => (i === index ? value : f)),
+    }));
+  }
+
+  function addFeature() {
+    setForm(prev => ({ ...prev, features: [...prev.features, ""] }));
+  }
+
+  function removeFeature(index: number) {
+    setForm(prev => ({ ...prev, features: prev.features.filter((_, i) => i !== index) }));
   }
 
   // ✅ Delete plan
   async function deletePlan(id: number) {
     if (!window.confirm("Are you sure you want to delete this plan?")) return;
     try {
-      await fetch(`${API_BASE}/api/admin/delete_plan/${id}`, {
+      const res = await fetch(`${API_BASE}/api/admin/delete_plan/${id}`, {
         method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+        },
         credentials: "include",
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Request failed (${res.status})`);
+      }
+      notify.success("Plan deleted");
+      // Don't leave the form editing a plan that no longer exists
+      if (editingId === id) resetForm();
       fetchPlans();
-    } catch {
-      // Handled silently
+    } catch (err) {
+      notify.error(`Could not delete plan: ${err instanceof Error ? err.message : "please try again"}`);
     }
   }
 
@@ -267,7 +302,7 @@ export default function AdminPlansPage() {
       can_use_analytics: plan.can_use_analytics || false,
       is_active: plan.is_active !== false,
       sort_order: plan.sort_order?.toString() || "0",
-      features: Array.isArray(plan.features) ? plan.features.join(", ") : plan.features || "",
+      features: toFeatureList(plan.features),
     });
     
     // Scroll to form
@@ -407,7 +442,13 @@ export default function AdminPlansPage() {
                             max_products: '100',
                             can_upload_videos: true,
                             can_use_analytics: true,
-                            features: 'Up to 100 products, Video uploads supported, Premium analytics dashboard, VIP Shop category listing badge, 1GB base media storage allowance'
+                            features: [
+                              'Up to 100 products',
+                              'Video uploads supported',
+                              'Premium analytics dashboard',
+                              'VIP Shop category listing badge',
+                              '1GB base media storage allowance'
+                            ]
                           });
                         } else {
                           setForm({
@@ -421,7 +462,7 @@ export default function AdminPlansPage() {
                             max_products: '',
                             can_upload_videos: false,
                             can_use_analytics: false,
-                            features: ''
+                            features: ['']
                           });
                         }
                       }}
@@ -779,24 +820,64 @@ export default function AdminPlansPage() {
                   <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${
                     darkMode ? 'text-gray-300' : 'text-gray-700'
                   }`}>
-                    Plan Features (comma separated)
+                    Plan Features
                   </label>
-                  <div className="relative">
-                    <Star className={`absolute left-3 top-3 w-5 h-5 ${
-                      darkMode ? 'text-red-600' : 'text-red-600'
-                    }`} />
-                    <textarea
-                      placeholder="e.g., Unlimited products, Video uploads, Analytics, Priority support"
-                      value={form.features}
-                      onChange={e => setForm({ ...form, features: e.target.value })}
-                      className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
+                  <div className="space-y-3">
+                    {form.features.map((feature, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <Star className="absolute left-3 top-3 w-5 h-5 text-red-600" />
+                          <input
+                            type="text"
+                            aria-label={`Feature ${index + 1}`}
+                            placeholder="e.g., Priority support"
+                            value={feature}
+                            onChange={e => updateFeature(index, e.target.value)}
+                            onKeyDown={e => {
+                              // Enter adds a row instead of submitting the form
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                if (feature.trim()) addFeature();
+                              }
+                            }}
+                            autoFocus={index > 0 && feature === ""}
+                            className={`w-full pl-11 pr-4 py-2.5 border transition-all duration-250 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 ${
+                              darkMode 
+                                ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
+                                : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+                            }`}
+                            style={{ borderRadius: '12px' }}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeFeature(index)}
+                          aria-label={`Remove feature ${index + 1}`}
+                          title="Remove feature"
+                          className={`p-2.5 transition-colors duration-200 ${
+                            darkMode 
+                              ? 'text-red-400 hover:bg-gray-800' 
+                              : 'text-red-500 hover:bg-gray-100'
+                          }`}
+                          style={{ borderRadius: '12px' }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={addFeature}
+                      className={`flex items-center space-x-2 px-4 py-2.5 border border-dashed font-bold uppercase text-xs tracking-wider transition-colors duration-200 ${
                         darkMode 
-                          ? 'bg-gray-900 border-gray-800 text-white placeholder-gray-500' 
-                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
-                      } h-20`}
+                          ? 'border-gray-700 text-red-400 hover:bg-gray-800' 
+                          : 'border-red-300 text-red-600 hover:bg-red-50'
+                      }`}
                       style={{ borderRadius: '12px' }}
-                      required
-                    />
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Feature</span>
+                    </button>
                   </div>
                 </div>
 
@@ -808,7 +889,7 @@ export default function AdminPlansPage() {
                     className={`flex items-center space-x-2 px-8 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
                       darkMode 
                         ? 'bg-red-600 hover:bg-black text-white' 
-                        : 'bg-red-50 hover:bg-black text-white'
+                        : 'bg-red-600 hover:bg-black text-white'
                     }`}
                     style={{ borderRadius: '12px' }}
                   >
@@ -820,7 +901,7 @@ export default function AdminPlansPage() {
                     ) : editingId ? (
                       <>
                         <Save className="w-4 h-4" />
-                        <span>Update Plan</span>
+                        <span>Save Changes</span>
                       </>
                     ) : (
                       <>
@@ -963,11 +1044,16 @@ export default function AdminPlansPage() {
                           <div className={`text-xs font-bold uppercase tracking-wider mb-2 ${
                             darkMode ? 'text-gray-400' : 'text-gray-600'
                           }`}>Features:</div>
-                          <p className={`text-sm font-semibold ${
+                          <ul className={`text-sm font-semibold space-y-1 ${
                             darkMode ? 'text-gray-300' : 'text-gray-800'
                           }`}>
-                            {Array.isArray(plan.features) ? plan.features.join(", ") : plan.features}
-                          </p>
+                            {toFeatureList(plan.features).map((feature, i) => (
+                              <li key={i} className="flex items-start gap-2">
+                                <Check className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-500" />
+                                <span>{feature}</span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       </div>
                     </div>
@@ -1157,7 +1243,7 @@ export default function AdminPlansPage() {
               className={`flex items-center space-x-2 px-8 py-3.5 font-bold uppercase text-xs tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
                 darkMode 
                   ? 'bg-red-600 hover:bg-black text-white' 
-                  : 'bg-red-50 hover:bg-black text-white'
+                  : 'bg-red-600 hover:bg-black text-white'
               }`}
               style={{ borderRadius: '12px' }}
             >
