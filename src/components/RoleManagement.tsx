@@ -12,7 +12,7 @@ import {
     Trash2,
     User
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { API_BASE } from '../api/apiClient';
 
 
@@ -39,68 +39,6 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
         images: number;
         videos: number;
     } | null>(null);
-
-    const [shopCategory, setShopCategory] = useState<{ id: number; name: string; key?: string | null } | null>(null);
-
-    const token = localStorage.getItem("token");
-
-    const fetchShopCategory = async () => {
-        try {
-            const profileRes = await fetch(`${API_BASE}/api/profile`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            if (profileRes.ok) {
-                const profileData = await profileRes.json();
-                if (profileData.shopping_type_id) {
-                    setShopCategory({
-                        id: profileData.shopping_type_id,
-                        name: profileData.shopping_type_name,
-                        key: profileData.shopping_type_key
-                    });
-                } else {
-                    setShopCategory(null);
-                }
-            }
-        } catch (err) {
-            console.error("Error loading seller category info:", err);
-        }
-    };
-
-    useEffect(() => {
-        if (currentRoles.includes('seller')) {
-            fetchShopCategory();
-        }
-    }, [currentRoles]);
-
-    const handleRemoveCategory = async () => {
-        if (!window.confirm("Are you sure you want to remove your shop category? This will reset your VIP plan limits, and you cannot add it back yourself.")) return;
-        setIsUpdatingRole(true);
-        try {
-            const res = await fetch(`${API_BASE}/api/profile`, {
-                method: "PATCH",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ shopping_type_id: null }),
-            });
-            if (!res.ok) throw new Error("Failed to remove category");
-            notify("Shop category removed successfully.");
-            setShopCategory(null);
-            if (onRoleUpdate) {
-                onRoleUpdate();
-            } else {
-                window.location.reload();
-            }
-        } catch (err) {
-            notify("Error removing category");
-        } finally {
-            setIsUpdatingRole(false);
-        }
-    };
-
-    // Sellers can no longer add a premium category; only those who already have one see it.
-    const hasPremiumCategory = !!shopCategory && shopCategory.key !== 'other' && shopCategory.name?.toLowerCase() !== 'other';
 
     const availableRoles = allowedRoles.filter(role => !currentRoles.includes(role));
     // Business roles first; the default roles every account has (customer, agent) come last.
@@ -299,33 +237,6 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
                                     {getRoleDescription(role)}
                                 </p>
                             </div>
-
-                            {role === 'seller' && hasPremiumCategory && (
-                                <div 
-                                    className={`p-3 rounded-lg border mb-4 text-xs font-medium ${
-                                        darkMode ? 'bg-gray-800 border-gray-700 text-gray-200' : 'bg-white border-[#E5E5E5] text-[#151515]'
-                                    }`}
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <span className="text-[10px] font-bold uppercase tracking-wider block text-[#666666] dark:text-gray-400">
-                                                Premium Shop Category
-                                            </span>
-                                            <span className="text-xs font-bold block mt-0.5">
-                                                {shopCategory?.name}
-                                            </span>
-                                        </div>
-                                        <button
-                                            onClick={handleRemoveCategory}
-                                            disabled={isUpdatingRole}
-                                            className="text-xs font-semibold text-[#E5252A] hover:text-[#c91d22] focus:outline-none flex items-center transition-colors"
-                                        >
-                                            <Trash2 className="w-3.5 h-3.5 mr-1" />
-                                            Remove
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
 
                             {!DEFAULT_ROLES.includes(role) && (
                                 <button
