@@ -1,3 +1,4 @@
+import { formatRwf } from '@/utils/formatRwf';
 import { notify } from '@/utils/notify';
 import { useEffect, useState } from "react";
 import { useDarkMode } from "@/context/DarkMode";
@@ -54,8 +55,8 @@ export default function ProviderCustomizationRequests() {
   };
 
   const handleQuotePrice = async (requestId: string) => {
-    if (!customPrice || isNaN(parseFloat(customPrice))) {
-      notify("Please enter a valid price");
+    if (!Number.isInteger(Number(customPrice)) || Number(customPrice) <= 0) {
+      notify("Please enter a whole amount in RWF");
       return;
     }
 
@@ -187,7 +188,7 @@ export default function ProviderCustomizationRequests() {
                     </h4>
                     {request.custom_price ? (
                       <p className="text-lg font-bold text-emerald-500">
-                        ${Number(request.custom_price).toFixed(2)}
+                        {formatRwf(request.custom_price)}
                       </p>
                     ) : (
                       <p className={`text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
@@ -206,7 +207,7 @@ export default function ProviderCustomizationRequests() {
                       <div className="flex-1">
                         <input
                           type="number"
-                          placeholder="Enter custom price ($)"
+                          placeholder="Enter custom price (RWF), e.g., 25000"
                           value={customPrice}
                           onChange={(e) => setCustomPrice(e.target.value)}
                           className={`w-full p-2.5 border text-sm ${
@@ -215,8 +216,8 @@ export default function ProviderCustomizationRequests() {
                               : "bg-white border-gray-250"
                           } focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all`}
                          
-                          min="0"
-                          step="0.01"
+                          min="1"
+                          step="1"
                         />
                       </div>
                       <button

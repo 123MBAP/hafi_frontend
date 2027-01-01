@@ -1,3 +1,4 @@
+import { formatRwf } from '@/utils/formatRwf';
 import Modal from "@/components/ui/PayModal";
 import { useAuth } from "@/context/AuthContext";
 import { useDarkMode } from "@/context/DarkMode";
@@ -93,7 +94,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
     // If this is a custom service payment, skip the normal flow
     if (isCustomServicePayment()) {
       const customRequest = JSON.parse(sessionStorage.getItem('customServiceRequest') || '{}');
-      setCustomQuote(customRequest.custom_price || 0);
+      setCustomQuote(Number(customRequest.custom_price) || 0);
       setCustomizations(customRequest.customizations || []);
       setIsCustomizationSubmitted(true);
       setPaymentType('custom_service');
@@ -363,7 +364,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
               r.customer_id === localStorage.getItem("userId")
           );
           if (request && request.custom_price) {
-            setCustomQuote(request.custom_price);
+            setCustomQuote(Number(request.custom_price));
             clearInterval(interval);
           }
         } catch (err) {
@@ -463,7 +464,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
 
           <div className={`border-t pt-4 mt-4 ${darkMode ? "border-gray-700" : "border-gray-200"}`}>
             <p className={`text-lg font-semibold mb-4 ${textColor}`}>
-              Final Price: ${Number(customServiceTotal).toFixed(2)}
+              Final Price: {formatRwf(customServiceTotal)}
             </p>
             <button
               onClick={() => handlePayment('custom_service')}
@@ -606,7 +607,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
                 <div className="flex-1">
                   <h3 className={`text-lg font-semibold ${textColor}`}>{item.name}</h3>
                   <p className={textColor}>
-                    {item.quantity} × ${item.price.toFixed(2)}
+                    {item.quantity} × {formatRwf(item.price)}
                   </p>
                 </div>
               </div>
@@ -614,7 +615,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
 
             <div className={`border-t ${borderColor} pt-4`}>
               <p className={`text-lg font-semibold mb-4 ${textColor}`}>
-                Product Total: ${productTotal.toFixed(2)}
+                Product Total: {formatRwf(productTotal)}
               </p>
               <p className="text-sm text-gray-500 mb-4">Paid immediately to provider</p>
               <button
@@ -641,7 +642,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
                 <div className="flex-1">
                   <h3 className={`text-lg font-semibold ${textColor}`}>{item.name}</h3>
                   <p className={textColor}>
-                    {item.quantity} × ${item.price.toFixed(2)}
+                    {item.quantity} × {formatRwf(item.price)}
                   </p>
                 </div>
               </div>
@@ -649,7 +650,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
 
             <div className={`border-t ${borderColor} pt-4`}>
               <p className={`text-lg font-semibold mb-4 ${textColor}`}>
-                Service Total: ${serviceTotal.toFixed(2)}
+                Service Total: {formatRwf(serviceTotal)}
               </p>
               <p className="text-sm text-gray-500 mb-4">Held in escrow until completion</p>
 
@@ -753,7 +754,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ onPaymentSuccess }) => {
                   {customQuote !== null && (
                     <>
                       <div className="mb-4">
-                        <p className={`font-medium mb-2 ${textColor}`}>Custom Price: ${customQuote.toFixed(2)}</p>
+                        <p className={`font-medium mb-2 ${textColor}`}>Custom Price: {formatRwf(customQuote)}</p>
                         <ul className="space-y-1">
                           {customizations.map((c, idx) => (
                             <li key={idx} className={textColor}>

@@ -1,3 +1,4 @@
+import { formatRwf } from '@/utils/formatRwf';
 import { notify } from '@/utils/notify';
 // components/PaymentHistory.tsx
 import { PaymentFilter, usePaymentHistory } from "@/components/Statements/Hooks/usePaymentHistory";
@@ -72,9 +73,6 @@ const PaymentHistory = ({ darkMode }: PaymentHistoryProps) => {
   };
 
   // ---------- Utility Functions ----------
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
-
   const formatDate = (dateString: string) =>
     new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -136,7 +134,7 @@ const PaymentHistory = ({ darkMode }: PaymentHistoryProps) => {
         };
       } else if (status === "completed") {
         return {
-          message: `Payment secured - ${formatCurrency(payment.total)} held in by HafiConnect until ${payment.expected_arrival ? formatDate(payment.expected_arrival) : 'release date'}`,
+          message: `Payment secured - ${formatRwf(payment.total)} held in by HafiConnect until ${payment.expected_arrival ? formatDate(payment.expected_arrival) : 'release date'}`,
           color: "bg-blue-50 text-blue-800 border-blue-200",
           icon: "🔒"
         };
@@ -319,7 +317,7 @@ const filteredPayments = payments.filter(payment => {
                       <div className="flex items-center justify-between">
                         <div>
                           <p className={`text-2xl font-bold ${darkMode ? "text-white" : "text-gray-900"}`}>
-                            {formatCurrency(payment.total)}
+                            {formatRwf(payment.total)}
                           </p>
                           <p className={`text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
                             {formatDate(payment.created_at)}
@@ -436,11 +434,11 @@ const filteredPayments = payments.filter(payment => {
                                 {item.quantity}x {item.name}
                               </span>
                               <p className="text-xs text-gray-500 dark:text-gray-500 capitalize mt-1">
-                                {item.type} • {formatCurrency(item.price)} each
+                                {item.type} • {formatRwf(item.price)} each
                               </p>
                             </div>
                             <span className={`font-medium ${darkMode ? "text-gray-300" : "text-gray-700"}`}>
-                              {formatCurrency(item.price * item.quantity)}
+                              {formatRwf(item.price * item.quantity)}
                             </span>
                           </div>
                         ))}
@@ -448,7 +446,7 @@ const filteredPayments = payments.filter(payment => {
                           darkMode ? "border-gray-600 text-white" : "border-gray-300 text-gray-900"
                         } font-bold`}>
                           <span>Total Amount</span>
-                          <span>{formatCurrency(payment.total)}</span>
+                          <span>{formatRwf(payment.total)}</span>
                         </div>
                       </div>
                     </div>
