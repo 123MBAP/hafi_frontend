@@ -41,13 +41,10 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
     } | null>(null);
 
     const [shopCategory, setShopCategory] = useState<{ id: number; name: string; key?: string | null } | null>(null);
-    const [availableCategories, setAvailableCategories] = useState<Array<{ id: number; name: string; key?: string | null }>>([]);
-    const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
-    const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
 
     const token = localStorage.getItem("token");
 
-    const fetchSellerProfileAndCategories = async () => {
+    const fetchShopCategory = async () => {
         try {
             const profileRes = await fetch(`${API_BASE}/api/profile`, {
                 headers: { Authorization: `Bearer ${token}` }
@@ -64,12 +61,6 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
                     setShopCategory(null);
                 }
             }
-            
-            const typesRes = await fetch(`${API_BASE}/api/shopping-types`);
-            if (typesRes.ok) {
-                const typesData = await typesRes.json();
-                setAvailableCategories(typesData.shopping_types || []);
-            }
         } catch (err) {
             console.error("Error loading seller category info:", err);
         }
@@ -77,12 +68,12 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
 
     useEffect(() => {
         if (currentRoles.includes('seller')) {
-            fetchSellerProfileAndCategories();
+            fetchShopCategory();
         }
     }, [currentRoles]);
 
     const handleRemoveCategory = async () => {
-        if (!window.confirm("Are you sure you want to remove your shop category? This will reset your VIP plan limits.")) return;
+        if (!window.confirm("Are you sure you want to remove your shop category? This will reset your VIP plan limits, and you cannot add it back yourself.")) return;
         setIsUpdatingRole(true);
         try {
             const res = await fetch(`${API_BASE}/api/profile`, {
@@ -108,37 +99,8 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
         }
     };
 
-    const handleAddCategory = async () => {
-        if (!selectedCategoryId) {
-            notify("Please select a category.");
-            return;
-        }
-        setIsUpdatingRole(true);
-        try {
-            const res = await fetch(`${API_BASE}/api/profile`, {
-                method: "PATCH",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ shopping_type_id: selectedCategoryId }),
-            });
-            if (!res.ok) throw new Error("Failed to assign category");
-            notify("Shop category assigned successfully.");
-            setShowAddCategoryModal(false);
-            setSelectedCategoryId(null);
-            await fetchSellerProfileAndCategories();
-            if (onRoleUpdate) {
-                onRoleUpdate();
-            } else {
-                window.location.reload();
-            }
-        } catch (err) {
-            notify("Error assigning category");
-        } finally {
-            setIsUpdatingRole(false);
-        }
-    };
+    // Sellers can no longer add a premium category; only those who already have one see it.
+    const hasPremiumCategory = !!shopCategory && shopCategory.key !== 'other' && shopCategory.name?.toLowerCase() !== 'other';
 
     const availableRoles = allowedRoles.filter(role => !currentRoles.includes(role));
     // Business roles first; the default roles every account has (customer, agent) come last.
@@ -338,7 +300,7 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
                                 </p>
                             </div>
 
-                            {role === 'seller' && (
+                            {role === 'seller' && hasPremiumCategory && (
                                 <div 
                                     className={`p-3 rounded-lg border mb-4 text-xs font-medium ${
                                         darkMode ? 'bg-gray-800 border-gray-700 text-gray-200' : 'bg-white border-[#E5E5E5] text-[#151515]'
@@ -350,34 +312,17 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
                                                 Premium Shop Category
                                             </span>
                                             <span className="text-xs font-bold block mt-0.5">
-                                                {shopCategory && shopCategory.key !== 'other' && shopCategory.name?.toLowerCase() !== 'other'
-                                                    ? shopCategory.name
-                                                    : "None (Default/Other)"}
+                                                {shopCategory?.name}
                                             </span>
                                         </div>
-                                        {shopCategory && shopCategory.key !== 'other' && shopCategory.name?.toLowerCase() !== 'other' ? (
-                                            <button
-                                                onClick={handleRemoveCategory}
-                                                disabled={isUpdatingRole}
-                                                className="text-xs font-semibold text-[#E5252A] hover:text-[#c91d22] focus:outline-none flex items-center transition-colors"
-                                            >
-                                                <Trash2 className="w-3.5 h-3.5 mr-1" />
-                                                Remove
-                                            </button>
-                                        ) : (
-                                            <button
-                                                onClick={() => {
-                                                    const filtered = availableCategories.filter(c => c.key !== 'other' && c.name?.toLowerCase() !== 'other');
-                                                    setSelectedCategoryId(filtered[0]?.id || null);
-                                                    setShowAddCategoryModal(true);
-                                                }}
-                                                disabled={isUpdatingRole}
-                                                className="text-xs font-semibold text-[#E5252A] hover:text-[#c91d22] focus:outline-none flex items-center transition-colors"
-                                            >
-                                                <Plus className="w-3.5 h-3.5 mr-1" />
-                                                Add
-                                            </button>
-                                        )}
+                                        <button
+                                            onClick={handleRemoveCategory}
+                                            disabled={isUpdatingRole}
+                                            className="text-xs font-semibold text-[#E5252A] hover:text-[#c91d22] focus:outline-none flex items-center transition-colors"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5 mr-1" />
+                                            Remove
+                                        </button>
                                     </div>
                                 </div>
                             )}
@@ -532,71 +477,6 @@ export default function RoleManagement({ currentRoles, onRoleUpdate }: RoleManag
                                 </ul>
                             </div>
                         )}
-                    </div>
-                </div>
-            )}
-            {/* Shop Category Assignment Modal */}
-            {showAddCategoryModal && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fadeIn">
-                    <div 
-                        className={`${darkMode ? 'bg-gray-900 border-gray-800 text-white' : 'bg-white border-[#E5E5E5] text-[#151515]'} border rounded-2xl p-6 max-w-md w-full shadow-2xl transform transition-all`}
-                    >
-                        <div className="flex items-center mb-4 text-[#E5252A]">
-                            <Store className="w-5 h-5 mr-2" />
-                            <h3 className={`text-lg font-bold ${darkMode ? 'text-white' : 'text-[#151515]'}`}>Assign Shop Category</h3>
-                        </div>
-
-                        <p className={`mb-4 text-xs ${darkMode ? 'text-gray-300' : 'text-[#666666]'}`}>
-                            Select a marketplace category to assign to your shop. Premium categories come with custom storage, product limits, and VIP plans.
-                        </p>
-
-                        <div className="mb-6">
-                            <label className="block text-[11px] font-bold uppercase tracking-wider mb-2 text-[#666666] dark:text-gray-400">
-                                Select Category
-                            </label>
-                            <select
-                                value={selectedCategoryId || ""}
-                                onChange={(e) => setSelectedCategoryId(Number(e.target.value) || null)}
-                                className={`w-full p-2.5 rounded-lg border text-sm focus:ring-2 focus:ring-[#E5252A]/20 focus:border-[#E5252A] focus:outline-none transition-all ${
-                                    darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-[#F5F5F5] border-[#E5E5E5] text-[#151515]'
-                                }`}
-                            >
-                                <option value="" disabled>-- Select a Shop Category --</option>
-                                {availableCategories
-                                    .filter(cat => cat.key !== 'other' && cat.name?.toLowerCase() !== 'other')
-                                    .map(cat => (
-                                        <option key={cat.id} value={cat.id}>
-                                            {cat.name}
-                                        </option>
-                                    ))}
-                            </select>
-                        </div>
-
-                        <div className="flex justify-end gap-3">
-                            <button
-                                onClick={() => {
-                                    setShowAddCategoryModal(false);
-                                    setSelectedCategoryId(null);
-                                }}
-                                disabled={isUpdatingRole}
-                                className={`px-4 py-2 rounded-lg border font-semibold text-xs transition-colors uppercase tracking-wider ${
-                                    darkMode ? 'border-gray-700 bg-gray-800 text-gray-300 hover:bg-gray-700' : 'border-[#E5E5E5] bg-white text-[#151515] hover:bg-gray-50'
-                                }`}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleAddCategory}
-                                disabled={isUpdatingRole || !selectedCategoryId}
-                                className={`px-4 py-2 rounded-lg text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-xs ${
-                                    isUpdatingRole || !selectedCategoryId
-                                        ? 'bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed'
-                                        : 'bg-[#E5252A] hover:bg-[#c91d22]'
-                                }`}
-                            >
-                                {isUpdatingRole ? 'Assigning...' : 'Assign Category'}
-                            </button>
-                        </div>
                     </div>
                 </div>
             )}
