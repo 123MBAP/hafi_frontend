@@ -196,10 +196,9 @@ const App: React.FC = () => {
                   <Route path="/made-in-rwanda" element={<MadeInRwanda />} />
                   <Route path="/customer-feedbacks" element={<CommentBox />} />
                   <Route path="/cart" element={<CartPage />} />
-                  <Route
-                    path="/booking/service"
-                    element={<ServiceBookingPage />}
-                  />
+                  {/* Booking needs a service, so the bare address goes to the list of services. */}
+                  <Route path="/booking/service" element={<Navigate to="/services" replace />} />
+                  <Route path="/booking/service/:providerId/:serviceId" element={<ServiceBookingPage />} />
                   <Route path="/layout" element={<Layout />} />
                   <Route path="/unauthorized" element={<Unauthorized />} />
                   <Route path="/map" element={<MapComponent />} />

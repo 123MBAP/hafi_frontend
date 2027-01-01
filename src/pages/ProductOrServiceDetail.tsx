@@ -3,6 +3,7 @@ import { FaEnvelope, FaPhone, FaWhatsapp } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
+import { usePhases } from '@/context/PhaseContext';
 import { API_BASE } from '../api/apiClient';
 
 
@@ -127,6 +128,7 @@ export default function ProductOrServiceDetail({
   const [customizationError, setCustomizationError] = useState("");
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const { darkMode } = useDarkMode();
+  const { isPhaseEnabled } = usePhases();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -569,12 +571,22 @@ export default function ProductOrServiceDetail({
             </div>
           </div>
         ) : (
+          <>
+          {type === "service" && providerId && isPhaseEnabled("phase_2") && (
+            <button
+              onClick={() => navigate(`/booking/service/${providerId}/${productId}`)}
+              className={`w-full py-3.5 mb-3 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all border-[#E5252A] text-[#E5252A] ${darkMode ? "hover:bg-red-950/30" : "hover:bg-red-50"}`}
+            >
+              Book this service
+            </button>
+          )}
           <button
             onClick={handleAddToCart}
             className="w-full py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-xs transition-all bg-[#E5252A] text-white hover:bg-[#c91d22]"
           >
             {type === "service" ? "Add service to cart" : "Add to cart"}
           </button>
+          </>
         )}
       </div>
 
