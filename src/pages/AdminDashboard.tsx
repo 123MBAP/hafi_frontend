@@ -62,14 +62,6 @@ interface MarketProductCat {
   image_url: string;
 }
 
-interface UploadCategory {
-  id: number;
-  name: string;
-  type: 'product' | 'service';
-  created_at?: string;
-  updated_at?: string;
-}
-
 export default function AdminDashboard() {
   const { darkMode } = useDarkMode();
   // Service fields
@@ -103,17 +95,9 @@ export default function AdminDashboard() {
   const [editProductCatDescription, setEditProductCatDescription] = useState('');
   const [editProductCatImageUrl, setEditProductCatImageUrl] = useState('');
 
-  // Upload Category fields
-  const [uploadCatName, setUploadCatName] = useState('');
-  const [uploadCatType, setUploadCatType] = useState<'product' | 'service'>('product');
-  const [uploadCategories, setUploadCategories] = useState<UploadCategory[]>([]);
-  const [editingUploadCatId, setEditingUploadCatId] = useState<number | null>(null);
-  const [editUploadCatName, setEditUploadCatName] = useState('');
-  const [editUploadCatType, setEditUploadCatType] = useState<'product' | 'service'>('product');
-
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
-  const [activeTab, setActiveTab] = useState<'services' | 'categories' | 'uploadCategories' | 'dynamicFields' | 'phases' | 'shops' | 'agents' | 'users' | 'subscriptionReports' | 'sellerCategories'>('services');
+  const [activeTab, setActiveTab] = useState<'services' | 'categories' | 'dynamicFields' | 'phases' | 'shops' | 'agents' | 'users' | 'subscriptionReports' | 'sellerCategories'>('services');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Phase management state
@@ -307,14 +291,6 @@ export default function AdminDashboard() {
   const { token } = useAuth();
   const navigate = useNavigate();
 
-  const serviceOnlyMode = services.length > 0 && !services.some(s => String(s.custom_type || 'general').trim().toLowerCase() === 'general');
-
-  useEffect(() => {
-    if (!serviceOnlyMode) return;
-    setUploadCatType('service');
-    setEditUploadCatType('service');
-  }, [serviceOnlyMode]);
-
   useEffect(() => {
     if (!token) {
       navigate('/admin/login');
@@ -327,7 +303,6 @@ export default function AdminDashboard() {
       } else {
         fetchServices();
         fetchMarketProductCats();
-        fetchUploadCategories();
         fetchPhases();
         fetchShopTypes();
         fetchAgents();
@@ -880,133 +855,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // Upload Categories Handlers
-  const fetchUploadCategories = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/upload/categories`);
-      const data = await res.json();
-      if (res.ok) {
-        setUploadCategories(data.uploadCategories || []);
-      }
-    } catch (err) {
-      console.error('Error fetching upload categories:', err);
-    }
-  };
-
-  const handleCreateUploadCat = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    if (!uploadCatName.trim()) {
-      setMessage('❌ Category name is required');
-      setIsSubmitting(false);
-      return;
-    }
-    try {
-      const effectiveType: 'product' | 'service' = serviceOnlyMode ? 'service' : uploadCatType;
-      const res = await fetch(`${API_BASE}/api/upload/categories`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name: uploadCatName.trim(),
-          type: effectiveType,
-        }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || data.message || 'Failed to create upload category');
-      }
-      setMessage(`✅ Upload Category "${data.uploadCategory.name}" added successfully.`);
-      setUploadCatName('');
-      setUploadCatType(serviceOnlyMode ? 'service' : 'product');
-      fetchUploadCategories();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : '❌ Failed to create upload category');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteUploadCat = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this upload category?')) return;
-    try {
-      const res = await fetch(`${API_BASE}/api/upload/categories/${id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      if (res.ok) {
-        setMessage('✅ Upload category deleted successfully.');
-        fetchUploadCategories();
-        // Auto-clear success message after 5 seconds
-        setTimeout(() => setMessage(''), 5000);
-      } else {
-        const data = await res.json();
-        setMessage(data.error || '❌ Failed to delete upload category.');
-      }
-    } catch (err) {
-      setMessage('❌ Network error. Please try again.');
-    }
-  };
-
-  const startEditingUploadCat = (cat: UploadCategory) => {
-    setEditingUploadCatId(cat.id);
-    setEditUploadCatName(cat.name);
-    setEditUploadCatType(cat.type);
-    setMessage('');
-  };
-
-  const cancelEditingUploadCat = () => {
-    setEditingUploadCatId(null);
-    setEditUploadCatName('');
-    setEditUploadCatType('product');
-    setMessage('');
-  };
-
-  const handleUpdateUploadCat = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    if (!editUploadCatName.trim()) {
-      setMessage('❌ Category name is required');
-      setIsSubmitting(false);
-      return;
-    }
-    if (!editingUploadCatId) {
-      setMessage('❌ No upload category selected for editing');
-      setIsSubmitting(false);
-      return;
-    }
-    try {
-      const effectiveType: 'product' | 'service' = serviceOnlyMode ? 'service' : editUploadCatType;
-      const res = await fetch(`${API_BASE}/api/upload/categories/${editingUploadCatId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name: editUploadCatName.trim(),
-          type: effectiveType,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || data.message || 'Failed to update upload category');
-      }
-      setMessage(`✅ Upload category "${data.uploadCategory.name}" updated successfully.`);
-      cancelEditingUploadCat();
-      fetchUploadCategories();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : '❌ Failed to update upload category');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className={`min-h-screen flex items-center justify-center ${darkMode ? 'bg-gray-950 text-white' : 'bg-gray-50 text-black'}`}>
@@ -1021,7 +869,6 @@ export default function AdminDashboard() {
   const adminTabs = [
     { id: 'services', label: 'Services', icon: Package, onSelect: () => setActiveTab('services') },
     { id: 'categories', label: 'Market', icon: ShoppingBag, onSelect: () => setActiveTab('categories') },
-    { id: 'uploadCategories', label: 'Upload Categories', icon: LayoutGrid, onSelect: () => setActiveTab('uploadCategories') },
     { id: 'sellerCategories', label: 'Seller Categories', icon: Tag, onSelect: () => setActiveTab('sellerCategories') },
     { id: 'phases', label: 'App Phases', icon: Layers, onSelect: () => { setActiveTab('phases'); setPhaseMsg(''); } },
     { id: 'shops', label: 'Shops', icon: Store, onSelect: () => { setActiveTab('shops'); setMessage(''); } },
@@ -1925,269 +1772,6 @@ export default function AdminDashboard() {
                       </div>
                     </div>
                   ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Upload Categories Tab */}
-        {activeTab === 'uploadCategories' && (
-          <div className="space-y-8">
-            {/* Create Upload Category Form */}
-            <div
-              className={`border transition-all duration-300 ${
-                darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
-              } shadow-sm overflow-hidden`}
-              style={{ borderRadius: '12px' }}
-            >
-              <div
-                className={`px-6 py-4 border-b ${
-                  darkMode ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-gray-50'
-                } flex justify-between items-center`}
-              >
-                <h3 className={`text-base font-extrabold uppercase tracking-tight flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                  {editingUploadCatId ? 'Edit Upload Category' : 'Create Upload Category'}
-                </h3>
-              </div>
-
-              <form onSubmit={editingUploadCatId ? handleUpdateUploadCat : handleCreateUploadCat} className="p-6 space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div>
-                    <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                      Category Name
-                    </label>
-                    <input
-                      type="text"
-                      value={editingUploadCatId ? editUploadCatName : uploadCatName}
-                      onChange={(e) => editingUploadCatId ? setEditUploadCatName(e.target.value) : setUploadCatName(e.target.value)}
-                      required
-                      className={`w-full p-2.5 border text-sm ${
-                        darkMode
-                          ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500'
-                          : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
-                      } focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
-                      style={{ borderRadius: '12px' }}
-                      placeholder="e.g., Men, Women, Kids, Culture"
-                    />
-                  </div>
-
-                  {!serviceOnlyMode && (
-                    <div>
-                      <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                        Type
-                      </label>
-                      <select
-                        value={editingUploadCatId ? editUploadCatType : uploadCatType}
-                        onChange={(e) => editingUploadCatId ? setEditUploadCatType(e.target.value as 'product' | 'service') : setUploadCatType(e.target.value as 'product' | 'service')}
-                        className={`w-full p-2.5 border text-sm appearance-none cursor-pointer ${
-                          darkMode
-                            ? 'bg-gray-950 border-gray-800 text-white focus:ring-1 focus:ring-red-600'
-                            : 'bg-white border-gray-200 text-gray-900 focus:ring-1 focus:ring-red-600'
-                        }`}
-                        style={{ borderRadius: '12px' }}
-                      >
-                        <option value="product">Product</option>
-                        <option value="service">Service</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2">
-                  {editingUploadCatId && (
-                    <button
-                      type="button"
-                      onClick={cancelEditingUploadCat}
-                      className={`px-4 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border ${
-                        darkMode
-                          ? 'bg-gray-900 border-gray-800 text-gray-300 hover:bg-gray-700'
-                          : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
-                      }`}
-                      style={{ borderRadius: '12px' }}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className={`px-6 py-2 font-semibold text-xs transition-colors uppercase tracking-wider border flex items-center gap-2 ${
-                      isSubmitting
-                        ? 'bg-gray-400 border-gray-500 text-gray-200 cursor-not-allowed'
-                        : 'bg-red-600 hover:bg-black text-white border-red-600 shadow-sm'
-                    }`}
-                    style={{ borderRadius: '12px' }}
-                  >
-                    {isSubmitting
-                      ? 'Saving...'
-                      : editingUploadCatId
-                      ? 'Update Category'
-                      : 'Create Category'}
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            {/* Upload Categories List */}
-            <div>
-              <h3 className={`text-base font-extrabold uppercase tracking-tight mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                <LayoutGrid className="w-5 h-5" />
-                Manage Upload Categories
-                <span
-                  className={`text-xs px-2 py-0.5 border font-bold uppercase ${
-                    darkMode ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-green-50 text-green-700 border-green-500/10'
-                  }`}
-                  style={{ borderRadius: '12px' }}
-                >
-                  {uploadCategories.length} categories
-                </span>
-              </h3>
-
-              {uploadCategories.length === 0 ? (
-                <div
-                  className={`text-center py-12 border-2 border-dashed ${
-                    darkMode ? 'border-gray-800 bg-gray-900/30' : 'border-gray-300 bg-white/50'
-                  }`}
-                  style={{ borderRadius: '12px' }}
-                >
-                  <LayoutGrid className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                  <h4 className={`text-sm font-bold uppercase tracking-wider ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-1`}>
-                    No Upload Categories Yet
-                  </h4>
-                  <p className={`text-xs ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
-                    Create your first upload category to organize products and services
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  {/* Product Categories */}
-                  {!serviceOnlyMode && (
-                    <div>
-                      <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-2 ${darkMode ? 'text-blue-400' : 'text-blue-600'}`}>
-                        <ShoppingBag className="w-4 h-4" />
-                        Product Categories ({uploadCategories.filter(c => c.type === 'product').length})
-                      </h4>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {uploadCategories.filter(c => c.type === 'product').map((cat) => (
-                          <div
-                            key={cat.id}
-                            className={`border transition-all duration-300 ${
-                              darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-blue-200'
-                            } shadow-sm`}
-                            style={{ borderRadius: '12px' }}
-                          >
-                            <div className="p-5 space-y-3">
-                              <div className="flex items-center justify-between">
-                                <h5 className={`text-sm font-extrabold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                  {cat.name}
-                                </h5>
-                                <span
-                                  className={`text-[8px] px-1.5 py-0.5 border font-bold uppercase ${
-                                    darkMode ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-700'
-                                  }`}
-                                  style={{ borderRadius: '12px' }}
-                                >
-                                  Product
-                                </span>
-                              </div>
-
-                              <div className="flex gap-2 pt-1">
-                                <button
-                                  onClick={() => startEditingUploadCat(cat)}
-                                  className={`flex items-center justify-center gap-1 px-3 py-1 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-                                    darkMode
-                                      ? 'bg-blue-500/10 border-blue-500/20 text-blue-400 hover:bg-blue-500/20'
-                                      : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100/50'
-                                  }`}
-                                  style={{ borderRadius: '12px' }}
-                                >
-                                  <Edit3 className="w-3 h-3" />
-                                  <span>Edit</span>
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteUploadCat(cat.id)}
-                                  className={`flex items-center justify-center gap-1 px-3 py-1 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-                                    darkMode
-                                      ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                                      : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100/50'
-                                  }`}
-                                  style={{ borderRadius: '12px' }}
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                  <span>Delete</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Service Categories */}
-                  <div>
-                    <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-2 ${darkMode ? 'text-purple-400' : 'text-purple-600'}`}>
-                      <Package className="w-4 h-4" />
-                      Service Categories ({uploadCategories.filter(c => c.type === 'service').length})
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                      {uploadCategories.filter(c => c.type === 'service').map((cat) => (
-                        <div
-                          key={cat.id}
-                          className={`border transition-all duration-300 ${
-                            darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-purple-200'
-                          } shadow-sm`}
-                          style={{ borderRadius: '12px' }}
-                        >
-                          <div className="p-5 space-y-3">
-                            <div className="flex items-center justify-between">
-                              <h5 className={`text-sm font-extrabold uppercase tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                {cat.name}
-                              </h5>
-                              <span
-                                className={`text-[8px] px-1.5 py-0.5 border font-bold uppercase ${
-                                  darkMode
-                                    ? 'bg-purple-500/10 border-purple-500/20 text-purple-400'
-                                    : 'bg-purple-50 border-purple-200 text-purple-700'
-                                }`}
-                                style={{ borderRadius: '12px' }}
-                              >
-                                Service
-                              </span>
-                            </div>
-
-                            <div className="flex gap-2 pt-1">
-                              <button
-                                onClick={() => startEditingUploadCat(cat)}
-                                className={`flex items-center justify-center gap-1 px-3 py-1 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-                                  darkMode
-                                    ? 'bg-purple-500/10 border-purple-500/20 text-purple-400 hover:bg-purple-500/20'
-                                    : 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100/50'
-                                }`}
-                                style={{ borderRadius: '12px' }}
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit</span>
-                              </button>
-                              <button
-                                onClick={() => handleDeleteUploadCat(cat.id)}
-                                className={`flex items-center justify-center gap-1 px-3 py-1 text-xs font-bold uppercase tracking-wider border transition-colors flex-1 ${
-                                  darkMode
-                                    ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                                    : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100/50'
-                                }`}
-                                style={{ borderRadius: '12px' }}
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                <span>Delete</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
                 </div>
               )}
             </div>
