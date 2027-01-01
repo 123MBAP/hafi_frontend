@@ -1,3 +1,4 @@
+import { formatRwf } from '@/utils/formatRwf';
 import { notify } from '@/utils/notify';
 import { useDarkMode } from "@/context/DarkMode";
 import { useEffect, useState } from "react";
@@ -173,7 +174,7 @@ export default function CustomerStatements() {
       id: request.id,
       productId: request.service_id,
       name: request.service_name || "Custom Service",
-      price: request.custom_price,
+      price: Number(request.custom_price),
       quantity: 1,
       image: request.service_image || "/default-service.jpg",
       providerId: request.provider_id,
@@ -453,7 +454,7 @@ export default function CustomerStatements() {
                               Quoted Price
                             </h4>
                             <p className={`text-2xl font-bold ${darkMode ? "text-green-400" : "text-green-600"}`}>
-                              ${Number(request.custom_price).toFixed(2)}
+                              {formatRwf(request.custom_price)}
                             </p>
                           </div>
                         )}
