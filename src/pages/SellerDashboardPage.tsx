@@ -814,7 +814,7 @@ export default function SellerDashboardPage() {
                                 className={`w-full p-2.5 border text-sm ${darkMode ? "bg-gray-900 border-gray-700 text-white rounded-lg" : "bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] rounded-lg"} focus:ring-1 focus:ring-red-600 focus:outline-none transition-all`}
                                
                               >
-                                <option value="uncategorized">Uncategorised</option>
+                                {!categoryGroups && <option value="uncategorized">Uncategorised</option>}
                                 {allCategories.map((c) => (
                                   <option key={c.id} value={c.id}>
                                     {c.name}
@@ -1167,7 +1167,9 @@ export default function SellerDashboardPage() {
                     className={`w-full p-3 border text-sm focus:ring-1 focus:ring-red-600 focus:outline-none ${darkMode ? "bg-gray-900 border-gray-700 text-white rounded-lg" : "bg-[#F5F5F5] border-[#E5E5E5] text-[#151515] rounded-lg"}`}
                    
                   >
-                    <option value="uncategorized">Uncategorised</option>
+                    {(!categoryGroups || !editForm.category_id || editForm.category_id === 'uncategorized') && (
+                      <option value="uncategorized">Uncategorised</option>
+                    )}
                     {/* A product filed outside the seller's own list keeps showing its category. */}
                     {editForm.category_id && editForm.category_id !== 'uncategorized' && !allCategories.some((c) => String(c.id) === String(editForm.category_id)) && (
                       <option value={editForm.category_id}>
