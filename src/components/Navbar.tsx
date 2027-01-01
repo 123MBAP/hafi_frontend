@@ -201,7 +201,6 @@ const Navbar: React.FC<NavbarProps> = ({ notificationCount }) => {
     { label: 'Home', path: '/' },
     { label: 'Services', path: '/services' },
     { label: 'Market', path: '/market' },
-    { label: 'Shops', path: '/shops' },
     { label: 'Made in Rwanda', path: '/made-in-rwanda', highlight: true },
     { label: 'Real Estate', path: '/real-estate' },
   ];

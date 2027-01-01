@@ -42,11 +42,6 @@ const publicSeo: Record<string, SeoDetails> = {
     description: 'Find real estate agents and property commissioners in Rwanda on HafiConnect. Connect with professionals who can help you find houses, land, rentals, and commercial properties.',
     keywords: 'real estate agents Rwanda, property agents, find a property agent, Kigali commissioners, real estate experts'
   },
-  '/shops': {
-    title: 'Premium Shops in Rwanda | Fashion and Lifestyle on HafiConnect',
-    description: 'Explore premium shops on HafiConnect. Discover quality clothing, shoes, jewelry, accessories, fashion, and lifestyle products from selected shops and retailers in Rwanda.',
-    keywords: 'fashion shops Rwanda, premium clothing, shoes, jewelry, luxury shopping Kigali, boutiques Rwanda'
-  },
   '/made-in-rwanda': {
     title: 'Made in Rwanda Products | Local Crafts and Goods on HafiConnect',
     description: 'Discover Made in Rwanda products on HafiConnect, including locally made clothing, handmade crafts, woven baskets, pottery, art, accessories, and products from Rwandan creators and businesses.',
@@ -189,7 +184,9 @@ export default function Seo() {
     const canonicalUrl = `${SITE_URL}${pathname === '/' ? '/' : pathname}`;
 
     document.title = details.title;
-    setMeta('name', 'robots', isPrivateRoute(pathname) ? 'noindex, nofollow' : 'index, follow');
+    // /shops was removed: keep its 404 page out of search results
+    const isRemovedPage = /^\/shops\/?$/.test(pathname);
+    setMeta('name', 'robots', isPrivateRoute(pathname) || isRemovedPage ? 'noindex, nofollow' : 'index, follow');
     setMeta('name', 'description', details.description);
     if (details.keywords) {
       setMeta('name', 'keywords', details.keywords);

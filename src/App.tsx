@@ -41,7 +41,6 @@ const DashboardOverviewPage = lazy(() => import("./pages/DashboardOverviewPage")
 const MadeInRwanda = lazy(() => import("./pages/MadeInRwanda"));
 const MadeInRwandaProductDetail = lazy(() => import("./pages/MadeInRwandaProductDetail"));
 const MarketPage = lazy(() => import("./pages/MarketPage"));
-const ShopsPage = lazy(() => import("./pages/Shops"));
 const MarketProductDetil = lazy(() => import("./pages/MarketProductDetail"));
 const OrdersPage = lazy(() => import("./pages/OrdersPage"));
 const NotFound = lazy(() => import("./pages/PageNotFound"));
@@ -194,7 +193,6 @@ const App: React.FC = () => {
                   <Route path="/search" element={<Search />} />
                   <Route path="/book/payment" element={<PaymentPage />} />
                   <Route path="/market" element={<MarketPage />} />
-                  <Route path="/shops" element={<ShopsPage />} />
                   <Route path="/made-in-rwanda" element={<MadeInRwanda />} />
                   <Route path="/customer-feedbacks" element={<CommentBox />} />
                   <Route path="/cart" element={<CartPage />} />
